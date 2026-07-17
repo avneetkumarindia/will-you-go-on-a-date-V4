@@ -1,0 +1,3118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover" />
+<title>Will You Go On A Date With Me?</title>
+
+<!-- ============================================================
+     PWA META TAGS
+     These make the page behave like a real app once "installed":
+     a themed status bar, a standalone window (no browser chrome),
+     and a proper home-screen title on iOS, which doesn't read
+     manifest.json the way Android/Chrome do.
+     ============================================================ -->
+<meta name="theme-color" content="#3B2545" />
+<meta name="color-scheme" content="light" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Our Date" />
+<meta name="application-name" content="Our Date" />
+<meta name="format-detection" content="telephone=no" />
+<!-- The manifest and every icon below are generated at runtime by the
+     script at the bottom of this file — no separate manifest.json or
+     image files are needed. The <link> tags are just empty hooks that
+     JavaScript fills in the instant the page loads. -->
+<link rel="manifest" id="manifestLink" href="" />
+<link rel="icon" id="faviconLink" href="" />
+<link rel="apple-touch-icon" id="appleIconLink" href="" />
+
+<!--
+  ============================================================================
+  WILL YOU GO ON A DATE WITH ME — a single-file, dependency-free proposal
+  ============================================================================
+  Everything you see — every color, every animation, every icon — is written
+  by hand in this one file. No images, no fonts, no external links, no
+  frameworks. It works the same on a phone, a tablet, or a laptop, and it
+  still looks and works fine if the internet disappears entirely, because
+  nothing here ever reaches out to the internet.
+
+  HOW THE FILE IS ORGANISED (so it's easy to find things later):
+    1. <style>  — all the visual design, laid out top to bottom like a story:
+                  color tokens → base resets → shared components →
+                  each "step" of the journey → responsive tweaks.
+    2. <body>   — the actual screens ("steps") a visitor moves through:
+                  Welcome → Mood → Date → Time → The Question → The Card.
+    3. <script> — the logic that ties it together: moving between steps,
+                  remembering choices, drawing the soft floating petals,
+                  and building the final shareable keepsake image.
+  ============================================================================
+-->
+
+<style>
+  /* ==========================================================================
+     1. DESIGN TOKENS
+     A small, named palette. Every color used anywhere in this file traces
+     back to one of these variables, so the whole thing stays coherent.
+     ========================================================================== */
+  :root{
+    --cream:      #FBF3EA;   /* the paper the invitation is "printed" on   */
+    --blush:      #F5D9CE;   /* soft warm background wash                  */
+    --rose:       #E2A79E;   /* mid-tone accent, used for glows            */
+    --plum:       #35213C;   /* deep ink color for headline text           */
+    --navy:       #202D4C;   /* the "Yes" button — steady, confident       */
+    --gold:       #C69433;   /* the wax-seal / signature gold              */
+    --gold-light: #E9C877;
+    --white:      #FFFFFF;
+    --ink-soft:   rgba(53,33,60,0.62);
+
+    /* Plain hex custom properties can't be dropped into rgba(--x, alpha) —
+       rgba() needs actual r,g,b numbers. These "-rgb" triplets exist so
+       every semi-transparent accent glow/shadow in the file can read
+       rgba(var(--gold-rgb), 0.16) instead of a literal rgba(var(--gold-rgb),0.16).
+       That's what lets the palette switcher (further down) actually change
+       every glow, shadow, and highlight — not just solid-color buttons and
+       text — when a different theme is chosen. */
+    --gold-rgb:       198,148,51;
+    --gold-light-rgb: 233,200,119;
+    --rose-rgb:       226,167,158;
+
+    /* The four soft, drifting color blobs behind every screen — these
+       need their own variables (rather than reusing --blush/--rose
+       directly) because they're deliberately lighter/hazier tints than
+       the solid accent colors, tuned per theme so the whole page
+       actually feels different when a theme is switched, not just the
+       buttons and text. */
+    --bg-blob-1: #F8E3D6;
+    --bg-blob-2: #F1CFCB;
+    --bg-blob-3: #E9D3E4;
+    --bg-blob-4: #F0D6DE;
+
+    --font-display: Georgia, 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', serif;
+    --font-ui:      -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+
+    --radius-lg: 28px;
+    --radius-md: 18px;
+    --radius-sm: 12px;
+
+    --ease: cubic-bezier(.22,.61,.36,1);
+  }
+
+  /* Respect people who've asked their device for less motion. */
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+  }
+
+  /* ==========================================================================
+     2. BASE RESET
+     Nothing fancy — just making sure every browser starts from the same
+     blank page before we start decorating it.
+     ========================================================================== */
+  *, *::before, *::after{ box-sizing: border-box; margin:0; padding:0; }
+  html{ height:100%; -webkit-text-size-adjust:100%; }
+
+  /* A single, deliberate focus style for keyboard users — shown only on
+     keyboard focus (:focus-visible), never on a mouse click, so it never
+     flashes distractingly for pointer users but is always there for
+     anyone tabbing through the page. */
+  button:focus-visible, input:focus-visible, a:focus-visible{
+    outline: 2.5px solid var(--gold);
+    outline-offset: 3px;
+    border-radius: inherit;
+  }
+  body{
+    min-height:100vh;
+    min-height:100dvh;
+    font-family: var(--font-ui);
+    color: var(--plum);
+    overflow-x:hidden;
+    background: var(--cream);
+    /* A slow, gentle animated gradient — the "living background".
+       It never distracts, it just breathes. */
+    background-image:
+      radial-gradient(circle at 15% 20%, var(--bg-blob-1) 0%, transparent 55%),
+      radial-gradient(circle at 85% 15%, var(--bg-blob-2) 0%, transparent 50%),
+      radial-gradient(circle at 50% 90%, var(--bg-blob-3) 0%, transparent 60%),
+      linear-gradient(135deg, var(--cream), var(--blush) 60%, var(--bg-blob-4));
+    background-size: 200% 200%, 200% 200%, 200% 200%, 300% 300%;
+    animation: driftGradient 22s ease-in-out infinite;
+  }
+  @keyframes driftGradient{
+    0%   { background-position: 0% 0%, 100% 0%, 50% 100%, 0% 50%; }
+    50%  { background-position: 30% 40%, 70% 30%, 40% 70%, 100% 50%; }
+    100% { background-position: 0% 0%, 100% 0%, 50% 100%, 0% 50%; }
+  }
+  a{ color: inherit; }
+  button{ font: inherit; cursor:pointer; }
+
+  /* Ambient floating petals — a full-screen canvas sitting quietly behind
+     everything. Drawn entirely with <canvas> math, no image files. */
+  #petals{
+    position: fixed; inset:0; width:100%; height:100%;
+    z-index:0; pointer-events:none;
+  }
+
+  /* ==========================================================================
+     3. LAYOUT SHELL
+     ========================================================================== */
+  .stage-wrap{
+    position:relative; z-index:1;
+    min-height:100vh; min-height:100dvh;
+    display:flex; flex-direction:column; align-items:center;
+    padding: max(20px, env(safe-area-inset-top)) 18px max(28px, env(safe-area-inset-bottom));
+  }
+
+  /* Progress dots — tell the visitor how many "pages" of the invitation
+     are left, like a little strand of pearls. */
+  .progress{
+    display:flex; gap:8px; margin: 6px 0 22px;
+  }
+  .progress .dot{
+    width:7px; height:7px; border-radius:50%;
+    background: rgba(53,33,60,0.18);
+    transition: all .5s var(--ease);
+  }
+  .progress .dot.active{ background: var(--gold); width:22px; border-radius:5px; }
+  .progress .dot.done{ background: var(--rose); }
+
+  /* ---- install-as-app banner ---- */
+  .install-pill{
+    appearance:none; border:none; border-radius:999px;
+    padding:9px 18px; margin-bottom:16px; font-size:12.5px; font-weight:600;
+    background: rgba(255,255,255,0.6); border:1px solid rgba(53,33,60,0.16);
+    color: var(--plum); box-shadow: 0 8px 18px -12px rgba(53,33,60,0.4);
+    animation: fadeSlide .5s var(--ease) both;
+    transition: transform .25s var(--ease), background .25s;
+  }
+  .install-pill:hover{ transform: translateY(-2px); background: rgba(255,255,255,0.9); }
+  .ios-hint{
+    max-width:340px; text-align:center; font-size:12px; color: var(--ink-soft);
+    margin: -6px 0 16px; line-height:1.5;
+  }
+
+  /* ---- sound toggle ---- */
+  .sound-toggle{
+    position:fixed; top:14px; right:14px; z-index:5;
+    appearance:none; border:none; border-radius:999px;
+    padding:7px 13px; font-size:11.5px; font-weight:600;
+    background: rgba(255,255,255,0.55); border:1px solid rgba(53,33,60,0.14);
+    color: var(--ink-soft);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    transition: transform .25s var(--ease), background .25s;
+  }
+  .sound-toggle:hover{ transform: translateY(-2px); background: rgba(255,255,255,0.85); }
+  .sound-toggle[aria-pressed="true"]{ color: rgba(53,33,60,0.4); }
+
+  /* ---- language toggle (sits just under the sound toggle) ---- */
+  .lang-toggle{
+    position:fixed; top:52px; right:14px; z-index:5;
+    appearance:none; border:none; border-radius:999px;
+    padding:7px 13px; font-size:11.5px; font-weight:600;
+    background: rgba(255,255,255,0.55); border:1px solid rgba(53,33,60,0.14);
+    color: var(--ink-soft);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    transition: transform .25s var(--ease), background .25s;
+  }
+  .lang-toggle:hover{ transform: translateY(-2px); background: rgba(255,255,255,0.85); }
+  .lang-toggle[aria-pressed="true"]{ color: var(--gold); border-color: rgba(var(--gold-rgb),0.4); }
+
+  /* ---- color palette switcher ---- */
+  .palette-row{
+    display:flex; gap:8px; margin-bottom:14px;
+  }
+  .palette-swatch{
+    width:26px; height:26px; border-radius:50%; border:2px solid rgba(255,255,255,0.7);
+    box-shadow: 0 3px 8px rgba(53,33,60,0.18);
+    transition: transform .25s var(--ease), box-shadow .25s;
+  }
+  .palette-swatch:hover{ transform: translateY(-2px) scale(1.08); }
+  .palette-swatch[aria-pressed="true"]{ box-shadow: 0 0 0 2px var(--gold), 0 3px 8px rgba(53,33,60,0.18); }
+  .palette-swatch[data-theme="gold"]{ background: linear-gradient(135deg, #E9C877, #C69433); }
+  .palette-swatch[data-theme="emerald"]{ background: linear-gradient(135deg, #7FBF9E, #2F6B4F); }
+  .palette-swatch[data-theme="sapphire"]{ background: linear-gradient(135deg, #8FB4E3, #3A5C99); }
+
+  /* ---- optional reply-email field ---- */
+  .email-field{ width:100%; max-width:460px; margin-bottom:16px; text-align:left; }
+  .email-field label{
+    display:block; font-size:10px; letter-spacing:1.5px; text-transform:uppercase;
+    color: var(--gold); font-weight:700; margin-bottom:6px; padding-left:2px;
+  }
+  .email-field label .optional-tag{ text-transform:none; letter-spacing:normal; color: var(--ink-soft); font-weight:400; }
+  .email-field input{
+    width:100%; box-sizing:border-box;
+    border:1px solid rgba(53,33,60,0.16); background: rgba(255,255,255,0.6);
+    border-radius: var(--radius-sm); padding:12px 14px;
+    font-family: var(--font-display); font-size:15px; color: var(--plum); outline:none;
+    transition: border-color .25s, box-shadow .25s, background .25s;
+  }
+  .email-field input:focus{
+    border-color: var(--gold); background: rgba(255,255,255,0.85);
+    box-shadow: 0 0 0 3px rgba(var(--gold-rgb),0.16);
+  }
+
+  /* ---- seasonal "what to wear" tip ---- */
+  .weather-tip{
+    text-align:center; font-size:12px; color: var(--ink-soft); font-style:italic;
+    margin-top:6px; line-height:1.5;
+  }
+  .weather-tip:empty{ display:none; }
+
+  /* ---- photo picker ---- */
+  /* ---- screen-reader-only text: visible to assistive tech, invisible on screen ---- */
+  .visually-hidden{
+    position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+    overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0;
+  }
+
+  .photo-field{ margin-top:16px; text-align:left; }
+  .photo-field > label{
+    display:block; font-size:12px; color: var(--ink-soft); margin-bottom:8px; line-height:1.4;
+  }
+  .photo-row{ display:flex; align-items:center; gap:12px; }
+  .photo-preview{
+    width:52px; height:52px; border-radius:50%; flex-shrink:0;
+    background: rgba(255,255,255,0.5); border:1px dashed rgba(53,33,60,0.25);
+    background-size:cover; background-position:center;
+  }
+  .photo-pick-btn{ padding:10px 16px; font-size:13px; }
+
+  /* ---- "welcome back" resume banner ---- */
+  .resume-banner{
+    margin-top:18px; padding:16px; text-align:left;
+    background: rgba(var(--gold-rgb),0.1); border:1px solid rgba(var(--gold-rgb),0.28);
+    border-radius: var(--radius-md);
+    animation: fadeSlide .5s var(--ease) both;
+  }
+  .resume-banner p{ font-size:13px; color: var(--plum); line-height:1.5; margin-bottom:12px; }
+  .resume-banner .btn-row{ margin-top:0; }
+
+  /* ---- icebreaker mini-quiz ---- */
+  .icebreaker{
+    margin-top:16px; padding:16px; text-align:center;
+    background: rgba(255,255,255,0.4); border:1px solid rgba(53,33,60,0.12);
+    border-radius: var(--radius-md);
+    animation: fadeSlide .4s var(--ease) both;
+  }
+  .icebreaker-question{ font-family: var(--font-display); font-size:15px; color: var(--plum); margin-bottom:12px; }
+  .icebreaker-choices{ display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+  .icebreaker-choices button{
+    appearance:none; border:1px solid rgba(53,33,60,0.16); background: rgba(255,255,255,0.6);
+    border-radius:999px; padding:9px 16px; font-size:13px; color: var(--plum);
+    transition: transform .25s var(--ease), background .25s;
+  }
+  .icebreaker-choices button:hover{ transform: translateY(-2px); background: rgba(255,255,255,0.9); }
+  .icebreaker-result{ margin-top:12px; font-size:14px; font-weight:600; color: var(--gold); min-height:20px; }
+
+  /* ---- venue field ---- */
+  .venue-field{ margin-top:16px; text-align:left; }
+  .venue-field label{ display:block; font-size:12px; color: var(--ink-soft); margin-bottom:8px; line-height:1.4; }
+  .venue-row{ display:flex; gap:10px; }
+  .venue-row input{
+    flex:1; min-width:0; box-sizing:border-box;
+    border:1px solid rgba(53,33,60,0.16); background: rgba(255,255,255,0.6);
+    border-radius: var(--radius-sm); padding:11px 13px;
+    font-family: var(--font-display); font-size:14px; color: var(--plum); outline:none;
+    transition: border-color .25s, box-shadow .25s, background .25s;
+  }
+  .venue-row input:focus{
+    border-color: var(--gold); background: rgba(255,255,255,0.85);
+    box-shadow: 0 0 0 3px rgba(var(--gold-rgb),0.16);
+  }
+  .venue-row button{ flex:none; padding:0 16px; font-size:18px; }
+
+  /* ---- reminder checkbox (sits above "Add to calendar") ---- */
+  .reminder-row{
+    display:flex; align-items:center; gap:8px; justify-content:center;
+    font-size:12.5px; color: var(--ink-soft); margin-bottom:4px;
+  }
+  .reminder-row input{ width:16px; height:16px; accent-color: var(--gold); }
+
+  /* ---- sealed envelope reveal, in front of the keepsake card ---- */
+  .envelope-wrap{
+    position:relative; width:100%; max-width:340px; aspect-ratio:4/5;
+    margin: 18px auto 0; perspective: 1200px;
+  }
+  .envelope{
+    position:absolute; inset:0; border-radius:20px; overflow:hidden;
+    background: linear-gradient(160deg, #2A1B33, #3B2545 55%, #2A1B33);
+    box-shadow: 0 26px 50px -20px rgba(53,33,60,0.45);
+    display:flex; align-items:center; justify-content:center; flex-direction:column; gap:14px;
+    transition: opacity .6s ease, transform .6s ease;
+    z-index:2;
+  }
+  .envelope.opened{ opacity:0; transform: scale(0.94); pointer-events:none; }
+  /* .btn's shared "flex:1" is meant for buttons sitting side-by-side in a
+     .btn-row — it was never meant to apply here, but since .envelope is
+     also a flex container (column direction), the button inherited that
+     same flex:1 and grew to fill the entire available height, turning it
+     into the oversized pill seen in testing. This overrides it back to
+     its natural size while keeping every other .btn-gold style intact. */
+  .envelope .btn{ flex:none; }
+  .envelope-seal{
+    width:64px; height:64px; border-radius:50%;
+    background: radial-gradient(circle at 35% 30%, var(--gold-light), var(--gold) 70%);
+    display:flex; align-items:center; justify-content:center;
+    font-size:26px; box-shadow: 0 10px 22px -8px rgba(var(--gold-rgb),0.6);
+    transition: transform .3s var(--ease);
+  }
+  .envelope:hover .envelope-seal{ transform: scale(1.06) rotate(-4deg); }
+  .envelope-label{
+    font-family: var(--font-display); color:#F5E9D0; font-size:14px; letter-spacing:.3px;
+  }
+
+  /* ==========================================================================
+     FULL-SCREEN BLOOM REVEAL
+     Triggered by "Break the seal." A rich, dark overlay takes over the
+     entire viewport (not just the card) for a few seconds — a genuine
+     pause-and-look moment — while a flower-like burst of petals unfolds
+     from the center. Built entirely from CSS shapes and gradients; no
+     image or animation-library file exists anywhere for this.
+     ========================================================================== */
+  .seal-reveal{
+    position:fixed; inset:0; z-index:500;
+    display:flex; align-items:center; justify-content:center;
+    background: radial-gradient(circle at 50% 50%, #3B2545 0%, #1C1220 75%);
+    opacity:0; transition: opacity .7s ease;
+  }
+  .seal-reveal.active{ opacity:1; }
+  .seal-reveal[hidden]{ display:none; } /* [hidden] alone isn't enough once display:flex is set above it */
+
+  .bloom-glow{
+    position:absolute; top:50%; left:50%;
+    width:70vmin; height:70vmin; border-radius:50%;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(circle, rgba(var(--gold-light-rgb),0.35), transparent 68%);
+    animation: bloomGlowPulse 3s ease-in-out both;
+  }
+  @keyframes bloomGlowPulse{
+    0%{ opacity:0; transform: translate(-50%, -50%) scale(0.6); }
+    35%{ opacity:1; transform: translate(-50%, -50%) scale(1.05); }
+    75%{ opacity:0.85; transform: translate(-50%, -50%) scale(1); }
+    100%{ opacity:0; transform: translate(-50%, -50%) scale(1.15); }
+  }
+
+  .bloom{ position:absolute; inset:0; overflow:hidden; } /* flowers float freely across the whole overlay, not from a single point */
+  .floating-flower{
+    position:absolute; bottom:-60px;
+    font-size: var(--flower-size, 34px);
+    opacity:0;
+    animation: flowerFloat var(--flower-duration, 2.6s) ease-in var(--flower-delay, 0s) both;
+    filter: drop-shadow(0 4px 10px rgba(0,0,0,0.25));
+  }
+  @keyframes flowerFloat{
+    0%{ opacity:0; transform: translate(0, 0) rotate(0deg) scale(0.6); }
+    12%{ opacity:1; }
+    80%{ opacity:0.95; }
+    100%{
+      opacity:0;
+      transform: translate(var(--flower-drift, 0px), -110vh) rotate(var(--flower-spin, 180deg)) scale(1);
+    }
+  }
+
+  /* A reduced-motion visitor gets a calm, brief fade instead of the full
+     theatrical bloom — the moment is shortened, not removed entirely. */
+  @media (prefers-reduced-motion: reduce){
+    .seal-reveal{ transition: opacity .25s ease; }
+    .bloom-glow, .floating-flower{ animation: none !important; opacity: 0.7; }
+  }
+
+  /* ---- floating developer nudge ---- */
+  .dev-nudge{
+    position:fixed; left:50%; bottom:18px;
+    z-index:400; width:min(92vw, 380px); max-width: calc(100vw - 24px);
+    box-sizing:border-box;
+    background: rgba(255,255,255,0.92);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    border:1px solid rgba(53,33,60,0.14);
+    border-radius: var(--radius-md);
+    padding:16px 18px 14px;
+    box-shadow: 0 20px 40px -18px rgba(53,33,60,0.35);
+    text-align:center;
+    /* A dedicated animation, not the shared fadeSlide — fadeSlide's own
+       keyframes end at transform:translateX(0), which would completely
+       replace this element's translateX(-50%) centering the moment the
+       animation finished, leaving it hanging off the right edge of the
+       screen instead of centered (exactly what the screenshots showed).
+       Every keyframe below carries the centering translate along with it. */
+    animation: devNudgeIn .5s var(--ease) both;
+  }
+  @keyframes devNudgeIn{
+    from{ opacity:0; transform: translateX(-50%) translateY(14px); }
+    to{ opacity:1; transform: translateX(-50%) translateY(0); }
+  }
+  .dev-nudge p{ font-size:13px; color: var(--plum); line-height:1.5; margin: 4px 0 12px; }
+  .dev-nudge .btn{ width:100%; padding:11px 18px; font-size:13.5px; }
+  .dev-nudge-close{
+    position:absolute; top:8px; right:10px;
+    appearance:none; border:none; background:none;
+    font-size:18px; line-height:1; color: var(--ink-soft); padding:4px 8px;
+  }
+  .dev-nudge-close:hover{ color: var(--plum); }
+
+  .card{
+    width:100%; max-width: 460px;
+    background: rgba(255,255,255,0.55);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    backdrop-filter: blur(18px) saturate(140%);
+    border: 1px solid rgba(255,255,255,0.6);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 30px 60px -25px rgba(53,33,60,0.35), 0 2px 8px rgba(53,33,60,0.06);
+    padding: 34px 26px 28px;
+    position:relative;
+    animation: cardRise .7s var(--ease) both;
+  }
+  @keyframes cardRise{
+    from{ opacity:0; transform: translateY(24px) scale(.98); }
+    to{ opacity:1; transform: translateY(0) scale(1); }
+  }
+
+  .eyebrow{
+    font-size:11px; letter-spacing: 3px; text-transform:uppercase;
+    color: var(--gold); font-weight:600; text-align:center; margin-bottom:10px;
+  }
+  h1,h2{
+    font-family: var(--font-display); font-weight:400; text-align:center;
+    color: var(--plum); line-height:1.2;
+  }
+  h1{ font-size: clamp(28px, 7vw, 36px); letter-spacing:.3px; }
+  h2{ font-size: clamp(22px, 6vw, 27px); }
+  .sub{
+    text-align:center; color: var(--ink-soft); font-size:14.5px;
+    margin-top:8px; line-height:1.5;
+  }
+  .step{ display:none; width:100%; }
+  .step.active{ display:block; animation: fadeSlide .55s var(--ease) both; }
+  @keyframes fadeSlide{
+    from{ opacity:0; transform: translateX(14px); }
+    to{ opacity:1; transform: translateX(0); }
+  }
+
+  /* ==========================================================================
+     4. NAME SETUP STRIP (lets the page speak both names by name)
+     ========================================================================== */
+  .name-strip{
+    width:100%; max-width:460px; margin-bottom:16px;
+    display:flex; align-items:stretch; gap:14px;
+  }
+  .name-field{
+    /* flex:1 alone is not enough — inputs carry a browser-default
+       intrinsic width that blocks shrinking unless min-width is reset
+       to 0. Without this, the second field gets pushed past the
+       viewport edge on narrower phones instead of sharing space evenly —
+       that was the exact bug in the screenshot. */
+    flex: 1 1 0%;
+    min-width: 0;
+    display:flex; flex-direction:column; gap:6px;
+  }
+  .name-field label{
+    font-size:10px; letter-spacing:2px; text-transform:uppercase;
+    color: var(--gold); font-weight:700; padding-left:2px;
+  }
+  .name-field input{
+    width:100%;               /* fill the flex item exactly, no overflow   */
+    min-width:0;              /* same fix, applied to the input itself too */
+    box-sizing:border-box;
+    border:1px solid rgba(53,33,60,0.16);
+    background: rgba(255,255,255,0.6);
+    border-radius: var(--radius-sm);
+    padding:12px 14px;
+    font-family: var(--font-display); font-size:15px;
+    color: var(--plum); outline:none;
+    transition: border-color .25s, box-shadow .25s, background .25s;
+  }
+  .name-field input::placeholder{ color: rgba(53,33,60,0.38); }
+  .name-field input:focus{
+    border-color: var(--gold);
+    background: rgba(255,255,255,0.85);
+    box-shadow: 0 0 0 3px rgba(var(--gold-rgb),0.16);
+  }
+
+  /* ==========================================================================
+     5. BUTTONS
+     ========================================================================== */
+  .btn-row{ display:flex; gap:12px; margin-top:26px; }
+  .btn{
+    appearance:none; border:none; border-radius: 999px;
+    padding: 14px 22px; font-size:15px; font-weight:600;
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    transition: transform .25s var(--ease), box-shadow .25s var(--ease), background .25s;
+    flex:1;
+  }
+  .btn:active{ transform: scale(.96); }
+  .btn-primary{
+    background: linear-gradient(135deg, var(--navy), #34406b);
+    color: var(--white);
+    box-shadow: 0 12px 24px -10px rgba(32,45,76,0.55);
+  }
+  .btn-primary:hover{ transform: translateY(-3px); box-shadow: 0 18px 30px -12px rgba(32,45,76,0.6); }
+  .btn-ghost{
+    background: rgba(255,255,255,0.5);
+    border: 1px solid rgba(53,33,60,0.18);
+    color: var(--plum);
+  }
+  .btn-ghost:hover{ transform: translateY(-3px); background: rgba(255,255,255,0.8); }
+  .btn-gold{
+    background: linear-gradient(135deg, var(--gold-light), var(--gold));
+    color: #3a2b06;
+    box-shadow: 0 12px 22px -10px rgba(var(--gold-rgb),0.55);
+  }
+  .btn-gold:hover{ transform: translateY(-3px); }
+  .btn[disabled]{ opacity:.45; pointer-events:none; }
+  .btn-full{ width:100%; }
+
+  /* ==========================================================================
+     6. STEP 0 — WELCOME
+     ========================================================================== */
+  .welcome-heart{
+    width:56px; height:56px; margin: 4px auto 14px; position:relative;
+    animation: heartbeat 2.6s ease-in-out infinite;
+  }
+  .welcome-heart::before, .welcome-heart::after{
+    content:""; position:absolute; width:30px; height:46px; top:0;
+    background: linear-gradient(135deg, var(--rose), var(--gold));
+    border-radius: 30px 30px 0 0;
+  }
+  .welcome-heart::before{ left:28px; transform: rotate(-45deg); transform-origin: 0 100%; }
+  .welcome-heart::after{ left:-2px; transform: rotate(45deg); transform-origin: 100% 100%; }
+  @keyframes heartbeat{
+    0%,100%{ transform: scale(1); } 15%{ transform: scale(1.12); }
+    30%{ transform: scale(0.98); } 45%{ transform: scale(1.08); }
+  }
+
+  /* ==========================================================================
+     7. STEP 1 — MOOD / MENU GRID
+     ========================================================================== */
+  .mood-grid{
+    display:grid;
+    /* auto-fit + minmax lets the grid reflow its own column count on
+       very narrow screens (foldable cover displays, old small phones)
+       instead of squeezing 3 fixed columns until text wraps oddly. */
+    grid-template-columns: repeat(auto-fit, minmax(78px, 1fr));
+    gap:10px; margin-top:22px;
+  }
+  .mood-item{
+    border:1px solid rgba(53,33,60,0.14);
+    background: rgba(255,255,255,0.5);
+    border-radius: var(--radius-md);
+    padding: 14px 6px 12px; text-align:center;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
+    transition: transform .3s var(--ease), background .3s, border-color .3s, box-shadow .3s;
+  }
+  .mood-item .emoji{ font-size:26px; transition: transform .3s var(--ease); }
+  .mood-item span{ font-size:11.5px; font-weight:600; color: var(--ink-soft); line-height:1.25; }
+  .mood-item:hover{ transform: translateY(-4px); }
+  .mood-item.selected{
+    background: linear-gradient(160deg, rgba(var(--gold-rgb),0.18), rgba(var(--rose-rgb),0.28));
+    border-color: var(--gold);
+    box-shadow: 0 10px 20px -12px rgba(var(--gold-rgb),0.5);
+  }
+  .mood-item.selected .emoji{ transform: scale(1.22) rotate(-6deg); }
+  .mood-item.selected span{ color: var(--plum); }
+
+  /* ==========================================================================
+     8. STEP 2 — CALENDAR
+     ========================================================================== */
+  .cal-head{
+    display:flex; align-items:center; justify-content:space-between;
+    margin-top:20px; margin-bottom:10px;
+  }
+  .cal-head button{
+    width:34px; height:34px; border-radius:50%; border:1px solid rgba(53,33,60,0.14);
+    background: rgba(255,255,255,0.5); font-size:16px; color: var(--plum);
+    transition: background .25s, transform .25s;
+  }
+  .cal-head button:hover{ background: rgba(255,255,255,0.9); transform: scale(1.08); }
+  .cal-month{ font-family: var(--font-display); font-size:17px; }
+  .cal-grid{ display:grid; grid-template-columns: repeat(7,1fr); gap:5px; text-align:center; }
+  .cal-grid .wd{ font-size:10.5px; color: var(--ink-soft); font-weight:600; padding-bottom:4px; }
+  .cal-day{
+    aspect-ratio:1; display:flex; align-items:center; justify-content:center;
+    border-radius:50%; font-size:13.5px; color: var(--plum);
+    background: transparent; border:1px solid transparent;
+    transition: all .25s var(--ease);
+  }
+  .cal-day.pad{ visibility:hidden; }
+  .cal-day.past{ color: rgba(53,33,60,0.22); pointer-events:none; }
+  .cal-day:not(.pad):not(.past):hover{ background: rgba(var(--gold-rgb),0.16); }
+  .cal-day.selected{
+    background: linear-gradient(135deg, var(--navy), #34406b);
+    color: var(--white); font-weight:700;
+    box-shadow: 0 6px 14px -6px rgba(32,45,76,0.6);
+    animation: pop .35s var(--ease);
+  }
+  .cal-day.today:not(.selected){ box-shadow: inset 0 0 0 1.5px var(--gold); }
+  @keyframes pop{ 0%{ transform: scale(.6);} 70%{ transform: scale(1.12);} 100%{ transform: scale(1);} }
+
+  /* ==========================================================================
+     9. STEP 3 — TIME
+     ========================================================================== */
+  .time-list{ display:flex; flex-direction:column; gap:10px; margin-top:22px; }
+  .time-item{
+    display:flex; align-items:center; justify-content:space-between;
+    padding: 15px 18px; border-radius: var(--radius-md);
+    border:1px solid rgba(53,33,60,0.14); background: rgba(255,255,255,0.5);
+    transition: all .3s var(--ease);
+  }
+  .time-item strong{ font-family: var(--font-display); font-weight:600; font-size:15.5px; }
+  .time-item small{ display:block; color: var(--ink-soft); font-size:12px; margin-top:2px; }
+  .time-item .clock{ font-size:13px; color: var(--gold); font-weight:700; }
+  .time-item:hover{ transform: translateX(4px); }
+  .time-item.selected{
+    border-color: var(--gold);
+    background: linear-gradient(100deg, rgba(var(--gold-rgb),0.16), rgba(var(--rose-rgb),0.22));
+    box-shadow: 0 10px 20px -14px rgba(var(--gold-rgb),0.5);
+  }
+
+  /* ---- optional personal-note field ---- */
+  .note-field{ margin-top:16px; text-align:left; }
+  .note-field label{
+    display:block; font-size:12px; color: var(--ink-soft); margin-bottom:6px; line-height:1.4;
+  }
+  .optional-tag{ opacity:.6; font-style:italic; }
+  .note-field textarea{
+    width:100%; resize:vertical; min-height:52px;
+    border:1px solid rgba(53,33,60,0.16); background: rgba(255,255,255,0.55);
+    border-radius: var(--radius-sm); padding:10px 12px;
+    font-family: var(--font-ui); font-size:14px; color: var(--plum); outline:none;
+    transition: border-color .25s, box-shadow .25s, background .25s;
+  }
+  .note-field textarea:focus{
+    border-color: var(--gold); background: rgba(255,255,255,0.85);
+    box-shadow: 0 0 0 3px rgba(var(--gold-rgb),0.16);
+  }
+  /* The song field reuses this same .note-field wrapper but is a plain
+     <input>, not a <textarea> — this rule was missing entirely, which is
+     exactly why it was rendering with the browser's bare default styling
+     (sharp corners, white background) instead of matching every other
+     field on the page. */
+  .note-field input{
+    width:100%; box-sizing:border-box;
+    border:1px solid rgba(53,33,60,0.16); background: rgba(255,255,255,0.55);
+    border-radius: var(--radius-sm); padding:11px 13px;
+    font-family: var(--font-display); font-size:14px; color: var(--plum); outline:none;
+    transition: border-color .25s, box-shadow .25s, background .25s;
+  }
+  .note-field input::placeholder{ color: rgba(53,33,60,0.38); }
+  .note-field input:focus{
+    border-color: var(--gold); background: rgba(255,255,255,0.85);
+    box-shadow: 0 0 0 3px rgba(var(--gold-rgb),0.16);
+  }
+
+  /* ==========================================================================
+     10. STEP 4 — THE QUESTION (wax-seal Yes / No)
+     ========================================================================== */
+
+  /* ---- editable recap list, replacing a plain summary sentence ---- */
+  .recap-list{
+    list-style:none; text-align:left; margin-top:16px;
+    display:flex; flex-direction:column; gap:8px;
+  }
+  .recap-list li{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:10px 14px; border-radius: var(--radius-sm);
+    background: rgba(255,255,255,0.45); border:1px solid rgba(53,33,60,0.1);
+    font-size:13px; color: var(--plum);
+  }
+  .recap-list .recap-label{ color: var(--ink-soft); font-size:11px; text-transform:uppercase; letter-spacing:1px; display:block; margin-bottom:2px; }
+  .recap-list button{
+    appearance:none; border:none; background:none; color: var(--gold);
+    font-size:12px; font-weight:700; text-decoration:underline; white-space:nowrap;
+  }
+
+  .question-zone{
+    position:relative; margin-top:26px; height:190px;
+    display:flex; align-items:center; justify-content:center; gap:26px;
+  }
+  .seal{
+    width:92px; height:92px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-family: var(--font-display); font-size:17px; font-weight:700;
+    border: none; position:relative; user-select:none;
+    transition: transform .18s var(--ease), box-shadow .3s;
+  }
+  .seal::after{
+    content:""; position:absolute; inset:-6px; border-radius:50%;
+    border: 1.5px dashed rgba(255,255,255,0.5); opacity:.6;
+  }
+  .seal-yes{
+    background: radial-gradient(circle at 35% 30%, var(--gold-light), var(--gold) 70%);
+    color:#3a2b06; box-shadow: 0 14px 26px -10px rgba(var(--gold-rgb),0.65);
+  }
+  .seal-yes:hover{ transform: scale(1.08) rotate(-4deg); }
+  .seal-yes:active{ transform: scale(.94); }
+  .seal-no{
+    background: rgba(255,255,255,0.55);
+    color: var(--ink-soft); border: 1px solid rgba(53,33,60,0.18);
+    position:absolute;
+  }
+  .fine-print{
+    text-align:center; font-size:11.5px; color: var(--ink-soft); margin-top:8px; opacity:.75;
+  }
+
+  /* ==========================================================================
+     11. STEP 5 — THE KEEPSAKE / SHARE CARD
+     ========================================================================== */
+  .countdown{
+    text-align:center; font-size:13px; font-weight:600; color: var(--gold);
+    margin-top:6px; letter-spacing:.3px;
+    font-variant-numeric: tabular-nums;   /* keeps ticking digits from jittering in width */
+  }
+  .countdown:empty{ display:none; }              /* no gap before a date is picked */
+  #calCountdown, #timeCountdown{ margin-top:14px; }
+  .invite-wrap{ margin-top:18px; display:flex; justify-content:center; }
+  .invite-card{
+    width:100%; max-width:340px; aspect-ratio: 4/5;
+    border-radius: 20px; overflow:hidden; position:relative;
+    box-shadow: 0 26px 50px -20px rgba(53,33,60,0.45);
+    background: linear-gradient(160deg, #2A1B33, #3B2545 55%, #2A1B33);
+  }
+  .invite-card canvas{ width:100%; height:100%; display:block; }
+  .share-actions{ display:flex; flex-direction:column; gap:10px; margin-top:20px; }
+  .share-actions .btn-row{ margin-top:0; }
+  .inapp-hint{
+    background: rgba(var(--gold-rgb),0.12);
+    border: 1px solid rgba(var(--gold-rgb),0.3);
+    border-radius: var(--radius-sm);
+    padding: 10px 14px; margin: 4px 0 2px;
+    font-size:12px; line-height:1.5; color: var(--plum);
+    text-align:left;
+  }
+  .status-msg{
+    text-align:center; font-size:12.5px; color: var(--gold); min-height:16px; margin-top:10px;
+    transition: opacity .3s;
+  }
+  .btn-link{
+    appearance:none; border:none; background:none; margin-top:2px;
+    font-size:12.5px; color: var(--ink-soft); text-decoration:underline;
+    align-self:center; padding:6px;
+  }
+  .btn-link:hover{ color: var(--plum); }
+
+  /* No-button dodge micro-interaction container */
+  #noWrap{ position:relative; width:92px; height:92px; }
+
+  /* ---- desktop-only ambient cursor glow ---- */
+  #cursorGlow{
+    position:fixed; top:0; left:0; width:340px; height:340px;
+    border-radius:50%; pointer-events:none; z-index:0;
+    background: radial-gradient(circle, rgba(var(--gold-rgb),0.10), transparent 70%);
+    transform: translate(-50%, -50%);
+    transition: opacity .4s ease;
+    opacity:0;
+  }
+
+  /* ---- print stylesheet: turns the keepsake step into a clean printed card ---- */
+  @media print{
+    #petals, #cursorGlow, .progress, .sound-toggle, .lang-toggle, .palette-row,
+    .install-pill, .ios-hint, .name-strip, .email-field, .dev-nudge, .seal-reveal,
+    .btn-row, #shareBtn, #downloadBtn, #icsBtn, #copyTextBtn, #printBtn, #replyBtn,
+    #anniversaryBtn, #whatsappBtn, #restartBtn, .reminder-row,
+    .status-msg, .inapp-hint, .countdown, footer, .eyebrow, .sub{
+      display:none !important;
+    }
+    body{ background:#fff !important; }
+    .step{ display:none !important; }
+    .step[data-step="5"]{ display:block !important; }
+    .card{ box-shadow:none !important; background:#fff !important; }
+    .invite-card{ max-width:100% !important; box-shadow:none !important; }
+  }
+
+  /* ==========================================================================
+     12. CONFETTI BURST (pure CSS shapes, spawned by JS on "Yes")
+     ========================================================================== */
+  .confetti-piece{
+    position:fixed; top:50%; left:50%; width:8px; height:14px;
+    border-radius:2px; z-index:50; pointer-events:none;
+    animation: burst 1.4s ease-out forwards;
+  }
+  @keyframes burst{
+    to{
+      transform: translate(var(--tx), var(--ty)) rotate(var(--rot));
+      opacity:0;
+    }
+  }
+
+  /* ==========================================================================
+     13. FOOTER SIGNATURE
+     A quiet, dark, glass-panelled credit — deliberately understated next
+     to the pastel invitation above it, like a signature at the bottom of
+     a letter. It notices attention (hover) rather than demanding it.
+     ========================================================================== */
+  footer.signature{
+    width:100%; max-width:460px; margin-top:30px;
+    display:flex; flex-direction:column; align-items:center; gap:10px;
+  }
+  .signature-box{
+    position:relative; width:100%;
+    background: linear-gradient(165deg, #1C1220, #241531 60%, #1C1220);
+    border: 1px solid rgba(var(--gold-light-rgb),0.18);
+    border-radius: var(--radius-md);
+    padding: 22px 22px 18px;
+    text-align:center;
+    overflow:hidden;
+    /* a faint, hand-made grain — layered tiny gradients, no image file */
+    background-image:
+      radial-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+      linear-gradient(165deg, #1C1220, #241531 60%, #1C1220);
+    background-size: 3px 3px, 100% 100%;
+    box-shadow: 0 0 0 1px rgba(var(--gold-light-rgb),0.04), 0 20px 40px -24px rgba(0,0,0,0.6);
+    transition: box-shadow .6s ease, border-color .6s ease;
+  }
+  /* the "breathing" glow — slow, so it reads as alive, not urgent */
+  .signature-box::before{
+    content:""; position:absolute; inset:-40%;
+    background: radial-gradient(circle at 50% 40%, rgba(var(--gold-light-rgb),0.16), transparent 60%);
+    animation: breathe 5s ease-in-out infinite;
+    pointer-events:none;
+  }
+  @keyframes breathe{
+    0%,100%{ opacity:.45; transform: scale(1); }
+    50%{ opacity:.85; transform: scale(1.06); }
+  }
+  .signature-box:hover{
+    border-color: rgba(var(--gold-light-rgb),0.4);
+    box-shadow: 0 0 0 1px rgba(var(--gold-light-rgb),0.12), 0 26px 50px -22px rgba(0,0,0,0.65);
+  }
+  .signature-box:hover .signature-name{ letter-spacing: 2.2px; }
+  .signature-name{
+    position:relative; font-family: var(--font-display); font-size:14.5px;
+    letter-spacing:1.4px; color:#F5E9D0; transition: letter-spacing .6s ease;
+  }
+  .signature-name strong{ color: var(--gold-light); font-weight:700; }
+  .signature-role{
+    position:relative; font-size:11.5px; color: rgba(245,233,208,0.55);
+    line-height:1.5; margin-top:6px; max-width:340px; margin-left:auto; margin-right:auto;
+  }
+  .signature-handle{
+    position:relative; margin-top:12px; display:inline-flex; align-items:center; gap:7px;
+    font-size:12px; color:#E9C877; font-weight:600; letter-spacing:.3px;
+  }
+  .ig-mark{ font-size:13px; opacity:.9; }
+  .signature-whisper{
+    position:relative; margin-top:14px; font-size:10.5px; font-style:italic;
+    color: rgba(245,233,208,0.45); opacity:.55; letter-spacing:.3px;
+  }
+  .signature-year{
+    font-size:10px; letter-spacing:2px; color: rgba(53,33,60,0.4); text-transform:uppercase;
+  }
+
+  /* ==========================================================================
+     14. RESPONSIVE
+     One universal rule threads through every breakpoint below: nothing is
+     ever a fixed pixel width that can force the page wider than the
+     viewport. Cards use max-width + fluid padding, type uses clamp(),
+     and grids reflow their own column counts. That combination is what
+     stops horizontal scrolling from ever appearing, on any device.
+     ========================================================================== */
+
+  /* ---- foldable cover screens & the smallest phones (~280–340px) ---- */
+  @media (max-width:340px){
+    .card{ padding:22px 14px 20px; border-radius: var(--radius-md); }
+    .name-strip{ flex-direction:column; }
+    .btn-row{ flex-direction:column; }
+    .question-zone{ gap:16px; height:auto; padding: 10px 0 20px; }
+    .mood-item .emoji{ font-size:20px; }
+    .cal-day{ font-size:12px; }
+  }
+
+  /* ---- standard phones (340–599px) — the design's home base ---- */
+  @media (min-width:341px) and (max-width:599px){
+    .card{ padding:28px 20px 24px; }
+  }
+
+  /* ---- large phones / small tablets in portrait (600–767px) ---- */
+  @media (min-width:600px){
+    .stage-wrap{ padding-top: max(36px, env(safe-area-inset-top)); }
+    .card{ max-width: 480px; padding: 38px 34px 30px; }
+    .name-strip{ max-width:480px; }
+  }
+
+  /* ---- tablets, portrait and landscape (768–1023px) ---- */
+  @media (min-width:768px){
+    .card{ max-width: 520px; padding: 44px 44px 36px; }
+    .name-strip{ max-width:520px; }
+    .mood-grid{ grid-template-columns: repeat(3, 1fr); gap:14px; }
+    .time-list{ gap:12px; }
+  }
+
+  /* ---- laptops & desktops (1024px+) — give the eye somewhere to rest ---- */
+  @media (min-width:1024px){
+    .stage-wrap{
+      justify-content:center;
+      min-height:100vh; min-height:100dvh;
+    }
+    .card{ max-width: 560px; }
+    .welcome-heart{ width:64px; height:64px; }
+    /* On very wide viewports, the ambient petals get more room to drift,
+       so we simply let more of them spawn — handled in JS by measuring
+       window width, no CSS change needed there. */
+  }
+
+  /* ---- ultra-wide / large desktop monitors (1440px+) ---- */
+  @media (min-width:1440px){
+    .card{ max-width: 600px; padding: 52px 52px 42px; }
+  }
+
+  /* ---- short landscape viewports (phones rotated sideways) ----
+     The biggest real risk of "layout breaks" on mobile is a landscape
+     phone: tall content plus a short viewport. Here we shrink vertical
+     rhythm instead of letting the card overflow off-screen. */
+  @media (max-height:480px) and (orientation:landscape){
+    .stage-wrap{ padding-top:10px; padding-bottom:14px; }
+    .card{ padding:18px 26px 16px; }
+    .welcome-heart{ width:36px; height:36px; margin-bottom:6px; }
+    .progress{ margin: 2px 0 12px; }
+    h1{ font-size: clamp(20px, 5vw, 26px); }
+    h2{ font-size: clamp(18px, 4.5vw, 22px); }
+    .sub{ font-size:13px; margin-top:4px; }
+    .mood-grid{ margin-top:12px; }
+    .question-zone{ height:auto; margin-top:14px; }
+    .seal{ width:72px; height:72px; font-size:14px; }
+    #noWrap{ width:72px; height:72px; }
+    .cal-day{ font-size:12px; }
+    /* The envelope's fixed 4:5 aspect ratio is the one real overflow
+       risk here: at its normal 340px max-width it stands 425px tall,
+       taller than most landscape phone viewports entirely. Capping its
+       width keeps its height proportionally in check. */
+    .envelope-wrap{ max-width:200px; }
+    .icebreaker{ padding:12px; margin-top:10px; }
+    .icebreaker-question{ font-size:13px; margin-bottom:8px; }
+    .note-field, .venue-field, .photo-field{ margin-top:10px; }
+  }
+
+  /* ---- fine, hover-capable pointers only ----
+     Touch devices don't have real ":hover" — skip the lift/hover motion
+     there so nothing feels "stuck" after a tap. */
+  @media (hover:none){
+    .mood-item:hover, .btn:hover, .time-item:hover, .cal-head button:hover{
+      transform:none;
+    }
+  }
+
+  /* ---- printable / reduced fallback: never allow sideways scrolling ---- */
+  html, body{ max-width:100%; overflow-x:hidden; }
+  img, canvas, svg{ max-width:100%; height:auto; }
+  .invite-card canvas{ height:100%; } /* keep the explicit aspect-ratio box from stretching */
+</style>
+</head>
+<body>
+
+  <!-- Ambient floating petals live behind every screen -->
+  <canvas id="petals"></canvas>
+  <!-- Desktop-only ambient glow that follows the mouse; see initCursorGlow() -->
+  <div id="cursorGlow" aria-hidden="true"></div>
+
+  <!-- Full-screen "bloom" reveal — triggered when the seal is broken.
+       Positioned fixed with a high z-index, so its stacking order comes
+       from that (not its position in the DOM) — it sits here near the
+       top of body simply because that's where the other fixed/ambient
+       overlays (petals, cursor glow) already live. -->
+  <div class="seal-reveal" id="sealReveal" hidden aria-hidden="true">
+    <div class="bloom-glow"></div>
+    <div class="bloom" id="bloom"></div>
+  </div>
+
+  <!-- A gentle, dismissible nudge — shown once someone reaches the
+       keepsake screen (the moment there's actually something worth
+       screenshotting), asking whether they'd share it with the developer.
+       Purely a suggestion: closing it is one tap, and it remembers that
+       choice so it never asks again on the same device. -->
+  <div class="dev-nudge" id="devNudge" hidden role="note">
+    <button class="dev-nudge-close" id="devNudgeClose" type="button" aria-label="Dismiss this message">×</button>
+    <p>💌 Enjoying this? A quick screenshot sent to <strong>Avneet Kumar</strong> on WhatsApp would really help him see it in action.</p>
+    <button class="btn btn-gold" id="devNudgeShareBtn" type="button">💬 Open WhatsApp</button>
+  </div>
+
+  <div class="stage-wrap">
+
+    <!-- Progress indicator: one dot per step -->
+    <div class="progress" id="progress" role="progressbar" aria-label="Invitation progress" aria-valuemin="1"></div>
+
+    <!-- Install banner: stays hidden until the browser confirms installing
+         is actually available, so it never shows a broken promise. -->
+    <button id="installBtn" class="install-pill" hidden>⬇ Install this as an app</button>
+    <p id="iosInstallHint" class="ios-hint" hidden>
+      Tap <strong>Share</strong> in Safari, then <strong>“Add to Home Screen”</strong> — that installs it here on iOS.
+    </p>
+
+    <!-- Sound toggle: the confirmation chime defaults on, but is always
+         one tap away from being silenced, and remembers the choice. -->
+    <button id="soundToggle" class="sound-toggle" aria-pressed="false" aria-label="Mute sound">🔈 Sound on</button>
+
+    <!-- Language toggle: swaps a curated set of the most emotional lines
+         between English and Hindi, matching the Himachali/Punjabi menu. -->
+    <button id="langToggle" class="lang-toggle" aria-pressed="false" aria-label="Switch to Hindi">🌐 EN</button>
+
+    <!-- Palette switcher: three tasteful color themes, remembered across visits -->
+    <div class="palette-row" role="group" aria-label="Choose a color theme">
+      <button class="palette-swatch" data-theme="gold" aria-pressed="true" aria-label="Gold &amp; Blush theme"></button>
+      <button class="palette-swatch" data-theme="emerald" aria-pressed="false" aria-label="Emerald &amp; Ivory theme"></button>
+      <button class="palette-swatch" data-theme="sapphire" aria-pressed="false" aria-label="Sapphire &amp; Rose theme"></button>
+    </div>
+
+    <!-- Names strip: lets two people personalise the invitation instantly -->
+    <div class="name-strip">
+      <div class="name-field">
+        <label for="yourName">From</label>
+        <input id="yourName" type="text" placeholder="Your name" maxlength="24" autocomplete="off" />
+      </div>
+      <div class="name-field">
+        <label for="herName">To</label>
+        <input id="herName" type="text" placeholder="Her name" maxlength="24" autocomplete="off" />
+      </div>
+    </div>
+
+    <!-- Optional reply email: entirely optional, only used to build a
+         mailto: link on the keepsake screen — never sent anywhere. -->
+    <div class="email-field">
+      <label for="yourEmail">Your email <span class="optional-tag">(optional — so she can reply)</span></label>
+      <input id="yourEmail" type="email" placeholder="you@example.com" autocomplete="off" />
+    </div>
+
+    <!-- ====================================================================
+         STEP 0 — WELCOME
+         ==================================================================== -->
+    <section class="step active" data-step="0">
+      <div class="card" style="text-align:center;">
+        <div class="welcome-heart"></div>
+        <div class="eyebrow" data-en="A private invitation" data-hi="एक निजी निमंत्रण">A private invitation</div>
+        <h1>Something wonderful<br/>is waiting, <span data-bind="herName">friend</span></h1>
+        <p class="sub" data-en="No forms to fill, no pressure to feel — just five small questions before one big one." data-hi="कोई फ़ॉर्म नहीं, कोई दबाव नहीं — बस एक बड़े सवाल से पहले पाँच छोटे सवाल।">No forms to fill, no pressure to feel — just five small questions before one big one.</p>
+
+        <!-- Shown only when a saved draft exists in this browser -->
+        <div class="resume-banner" id="resumeBanner" hidden>
+          <p>Welcome back — you already started this. Pick up where you left off, or begin fresh.</p>
+          <div class="btn-row">
+            <button class="btn btn-ghost" id="resumeFreshBtn" type="button">Start fresh</button>
+            <button class="btn btn-primary" id="resumeContinueBtn" type="button">Continue</button>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-primary btn-full" data-next data-en="Begin ✨" data-hi="शुरू करें ✨">Begin ✨</button>
+        </div>
+
+        <!-- A light, optional icebreaker — entirely separate from the
+             main question flow, so playing it (or skipping it) never
+             affects progress through the real steps. -->
+        <button class="btn-link" id="icebreakerOpenBtn" type="button">🔮 Play a 10-second icebreaker</button>
+        <div class="icebreaker" id="icebreakerPanel" hidden>
+          <div class="icebreaker-question" id="icebreakerQuestion"></div>
+          <div class="icebreaker-choices" id="icebreakerChoices"></div>
+          <p class="icebreaker-result" id="icebreakerResult" aria-live="polite"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         STEP 1 — WHAT ARE WE CRAVING
+         ==================================================================== -->
+    <section class="step" data-step="1">
+      <div class="card">
+        <div class="eyebrow">Question 1 of 4</div>
+        <h2>What are we feeling?</h2>
+        <p class="sub">Pick one or more — I'll build the evening around it.</p>
+        <div class="mood-grid" id="moodGrid"></div>
+        <div class="btn-row">
+          <button class="btn btn-ghost" data-back>Back</button>
+          <button class="btn btn-primary" data-next id="moodNext">Next</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         STEP 2 — CALENDAR
+         ==================================================================== -->
+    <section class="step" data-step="2">
+      <div class="card">
+        <div class="eyebrow">Question 2 of 4</div>
+        <h2>When are you free?</h2>
+        <p class="sub">Pick a date that feels right.</p>
+        <div class="cal-head">
+          <button id="calPrev" aria-label="Previous month">‹</button>
+          <div class="cal-month" id="calMonthLabel"></div>
+          <button id="calNext" aria-label="Next month">›</button>
+        </div>
+        <div class="cal-grid" id="calGrid"></div>
+        <p class="countdown" id="calCountdown" aria-live="off"></p>
+        <p class="weather-tip" id="weatherTip"></p>
+        <div class="btn-row">
+          <button class="btn btn-ghost" data-back>Back</button>
+          <button class="btn btn-primary" data-next id="dateNext" disabled>Next</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         STEP 3 — TIME
+         ==================================================================== -->
+    <section class="step" data-step="3">
+      <div class="card">
+        <div class="eyebrow">Question 3 of 4</div>
+        <h2>What time suits you?</h2>
+        <p class="sub">Choose your hour.</p>
+        <div class="time-list" id="timeList"></div>
+        <p class="countdown" id="timeCountdown" aria-live="off"></p>
+
+        <div class="note-field">
+          <label for="noteInput">Anything else you'd like me to know? <span class="optional-tag">(optional)</span></label>
+          <textarea id="noteInput" maxlength="140" rows="2" placeholder="No pressure — just if something's on your mind."></textarea>
+        </div>
+
+        <div class="note-field">
+          <label for="songInput">🎵 A song for the evening <span class="optional-tag">(optional)</span></label>
+          <input id="songInput" type="text" maxlength="60" placeholder="Song title — Artist" autocomplete="off" />
+        </div>
+
+        <div class="venue-field">
+          <label for="venueInput">📍 Where should we meet? <span class="optional-tag">(optional)</span></label>
+          <div class="venue-row">
+            <input id="venueInput" type="text" maxlength="60" placeholder="A spot, or let me surprise you" autocomplete="off" />
+            <button type="button" class="btn btn-ghost" id="venueSurpriseBtn" aria-label="Suggest a spot for me">🎲</button>
+          </div>
+        </div>
+
+        <div class="photo-field">
+          <label for="photoInput">📷 Add a photo <span class="optional-tag">(optional — stays on this device)</span></label>
+          <div class="photo-row">
+            <div class="photo-preview" id="photoPreview" aria-hidden="true"></div>
+            <button type="button" class="btn btn-ghost photo-pick-btn" id="photoPickBtn" aria-describedby="photoStatus">Choose photo</button>
+            <input id="photoInput" type="file" accept="image/*" hidden />
+            <span id="photoStatus" class="visually-hidden" aria-live="polite"></span>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-ghost" data-back>Back</button>
+          <button class="btn btn-primary" data-next id="timeNext" disabled>Next</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         STEP 4 — THE QUESTION
+         ==================================================================== -->
+    <section class="step" data-step="4">
+      <div class="card" style="text-align:center;">
+        <div class="eyebrow" data-en="The last question" data-hi="आख़िरी सवाल">The last question</div>
+        <h2>Will you go on a date<br/>with me, <span data-bind="herName">you</span>?</h2>
+
+        <ul class="recap-list" id="recapList" aria-label="Your choices so far"></ul>
+
+        <div class="question-zone">
+          <button class="seal seal-yes" id="yesBtn" data-en="Yes" data-hi="हाँ">Yes</button>
+          <div id="noWrap"><button class="seal seal-no" id="noBtn" data-en="No" data-hi="नहीं">No</button></div>
+        </div>
+        <p class="fine-print" id="finePrint" data-en="the &quot;no&quot; seal is a little shy — be gentle with it 🕊️" data-hi="'नहीं' वाली मुहर थोड़ी शर्मीली है — नरमी से पेश आना 🕊️">the "no" seal is a little shy — be gentle with it 🕊️</p>
+        <div class="btn-row">
+          <button class="btn btn-ghost btn-full" data-back>Back</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         STEP 5 — THE KEEPSAKE CARD (final share screen)
+         ==================================================================== -->
+    <section class="step" data-step="5">
+      <div class="card" style="text-align:center;">
+        <div class="eyebrow" data-en="She said yes 💛" data-hi="उसने हाँ कहा 💛">She said yes 💛</div>
+        <h2 data-en="It's a date." data-hi="अब तो डेट पक्की है।">It's a date.</h2>
+        <p class="countdown" id="countdown" aria-live="off"></p>
+        <p class="sub" data-en="Here's the keepsake — save it, screenshot it, send it." data-hi="यह रही यादगार तस्वीर — इसे सेव करें, स्क्रीनशॉट लें, भेज दें।">Here's the keepsake — save it, screenshot it, send it.</p>
+        <p class="inapp-hint" id="inAppHint" hidden>
+          You're viewing this inside an app's built-in browser, which usually blocks real downloads.
+          Tap <strong>⋯</strong> at the top and choose <strong>“Open in Chrome”</strong> (or your browser)
+          for the smoothest saving and sharing.
+        </p>
+        <div class="invite-wrap">
+          <div class="envelope-wrap">
+            <div class="envelope" id="envelope">
+              <div class="envelope-seal">💌</div>
+              <div class="envelope-label">Sealed with care</div>
+              <button class="btn btn-gold" id="breakSealBtn" type="button">Break the seal</button>
+            </div>
+            <div class="invite-card">
+              <canvas id="inviteCanvas" width="1080" height="1350"></canvas>
+            </div>
+          </div>
+        </div>
+        <div class="share-actions">
+          <div class="btn-row">
+            <button class="btn btn-gold" id="downloadBtn">⬇ Download image</button>
+            <button class="btn btn-ghost" id="shareBtn">↗ Share</button>
+          </div>
+          <label class="reminder-row">
+            <input type="checkbox" id="reminderToggle" checked />
+            🔔 Include a reminder 1 hour before
+          </label>
+          <button class="btn btn-primary btn-full" id="icsBtn">📅 Add to calendar</button>
+          <button class="btn btn-ghost btn-full" id="anniversaryBtn">💛 Also remind me next year</button>
+          <button class="btn btn-gold btn-full" id="whatsappBtn">💬 Share via WhatsApp</button>
+          <button class="btn btn-ghost btn-full" id="copyTextBtn">📋 Copy as text</button>
+          <button class="btn btn-ghost btn-full" id="printBtn">🖨 Print keepsake</button>
+          <button class="btn btn-ghost btn-full" id="replyBtn" hidden>✉️ Reply</button>
+          <p class="status-msg" id="statusMsg" role="status" aria-live="polite"></p>
+          <button class="btn-link" id="restartBtn" type="button" data-en="Send a new invitation ↺" data-hi="नया निमंत्रण भेजें ↺">Send a new invitation ↺</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="signature">
+      <div class="signature-box" id="signatureBox">
+        <div class="signature-name">Made by <strong>AVNEET.KUMAR</strong></div>
+        <div class="signature-role">Developer &amp; Creative Coder — builds small, self-contained experiences like this one, by hand.</div>
+        <div class="signature-handle">
+          <span class="ig-mark" aria-hidden="true">◎</span>
+          <span>Instagram — @avneetkumarindia</span>
+        </div>
+        <div class="signature-whisper">Most will scroll past. A few will feel it.</div>
+      </div>
+      <div class="signature-year" id="signatureYear"></div>
+    </footer>
+  </div>
+
+<script>
+/* ============================================================================
+   ALL THE LOGIC LIVES HERE. Read it top to bottom — it's written like a
+   story, not a puzzle: state first, then each screen's behaviour, then the
+   drawing code for the ambient petals and the final keepsake image.
+   ============================================================================ */
+(function(){
+  "use strict";
+
+  /* ---- tiny helpers so the rest of the file reads plainly ---- */
+  const $  = (sel, root=document) => root.querySelector(sel);
+  const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---- everything the visitor has chosen lives in one place ---- */
+  const state = {
+    step: 0,
+    totalSteps: 6,
+    mood: [],           // array of chosen food emojis/labels
+    date: null,          // JS Date of the chosen day
+    time: null,          // {label, clock, hour, minute}
+    yourName: '',
+    herName: '',
+    yourEmail: '',       // optional, only ever used to build a mailto: link
+    note: '',            // optional personal note, freely typed
+    song: '',            // optional "soundtrack for the evening"
+    venue: '',           // optional meeting spot
+    photoImg: null,       // a loaded Image object, once a photo is chosen — kept in memory only
+    calMonthCursor: new Date(new Date().getFullYear(), new Date().getMonth(), 1)
+  };
+
+  /* ==========================================================================
+     AUTOSAVE — a lightweight local draft so refreshing the page (or coming
+     back tomorrow) doesn't throw away progress. Nothing here ever leaves
+     the visitor's own browser; it's plain localStorage, not a server.
+     Note: the photo is deliberately NOT included in this draft — photo
+     data URLs can be several megabytes, and localStorage typically caps
+     out around 5–10MB total, so saving one could silently break autosave
+     for everything else. The photo simply lives for the current visit.
+     ========================================================================== */
+  const DRAFT_KEY = 'dateInviteDraft_v1';
+  function saveDraft(){
+    try{
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({
+        yourName: state.yourName,
+        herName: state.herName,
+        yourEmail: state.yourEmail,
+        mood: state.mood,
+        date: state.date ? state.date.toISOString() : null,
+        timeLabel: state.time ? state.time.label : null,
+        note: state.note,
+        song: state.song,
+        venue: state.venue
+      }));
+    }catch(err){ /* private browsing / storage disabled — silently skip autosave */ }
+  }
+  function loadDraft(){
+    try{
+      const raw = localStorage.getItem(DRAFT_KEY);
+      return raw ? JSON.parse(raw) : null;
+    }catch(err){ return null; }
+  }
+  function clearDraft(){
+    try{ localStorage.removeItem(DRAFT_KEY); }catch(err){ /* nothing to do */ }
+  }
+  function draftHasContent(draft){
+    return !!draft && (draft.yourName || draft.herName || (draft.mood && draft.mood.length) || draft.date || draft.timeLabel || draft.note || draft.song || draft.venue);
+  }
+
+  /* ---- tiny helper: haptic feedback where the device supports it ---- */
+  function buzz(pattern){
+    if('vibrate' in navigator){
+      try{ navigator.vibrate(pattern); }catch(err){ /* some browsers throw for disallowed patterns */ }
+    }
+  }
+
+  /* ==========================================================================
+     NAME BINDING — typing a name updates every <span data-bind="herName">
+     on the page instantly, so the invitation always feels personal.
+     ========================================================================== */
+  function bindNames(){
+    const yourInput = $('#yourName');
+    const herInput  = $('#herName');
+    const emailInput = $('#yourEmail');
+    function refresh(){
+      state.yourName = yourInput.value.trim();
+      state.herName  = herInput.value.trim();
+      $$('[data-bind="herName"]').forEach(el => {
+        el.textContent = state.herName || el.getAttribute('data-default') || 'you';
+      });
+      saveDraft();
+      // The name fields live outside the step sections (visible on every
+      // screen), so it's entirely possible to reach the keepsake step,
+      // notice a typo, and correct it right there. Without this, the
+      // canvas would keep showing the old name until navigating away
+      // and back — a stale-render bug.
+      if(state.step === 5) drawInviteCard();
+    }
+    // remember each span's original fallback word before we start overwriting it
+    $$('[data-bind="herName"]').forEach(el => el.setAttribute('data-default', el.textContent));
+    yourInput.addEventListener('input', refresh);
+    herInput.addEventListener('input', refresh);
+    emailInput.addEventListener('input', ()=>{
+      state.yourEmail = emailInput.value.trim();
+      saveDraft();
+      // same reasoning: the Reply button's visibility depends on this
+      // value, and it's also globally editable at any step.
+      if(state.step === 5) updateReplyButton();
+    });
+  }
+
+  /* ==========================================================================
+     STEP NAVIGATION
+     ========================================================================== */
+  function buildProgressDots(){
+    const wrap = $('#progress');
+    wrap.innerHTML = '';
+    for(let i=0;i<state.totalSteps;i++){
+      const d = document.createElement('div');
+      d.className = 'dot';
+      wrap.appendChild(d);
+    }
+  }
+  function updateProgress(){
+    $$('#progress .dot').forEach((d,i)=>{
+      d.classList.toggle('active', i===state.step);
+      d.classList.toggle('done', i<state.step);
+    });
+    const bar = $('#progress');
+    bar.setAttribute('aria-valuemax', state.totalSteps);
+    bar.setAttribute('aria-valuenow', state.step + 1);
+    bar.setAttribute('aria-valuetext', `Step ${state.step + 1} of ${state.totalSteps}`);
+  }
+  function goToStep(n){
+    state.step = Math.max(0, Math.min(state.totalSteps-1, n));
+    $$('.step').forEach(s => s.classList.toggle('active', Number(s.dataset.step)===state.step));
+    updateProgress();
+    if(state.step===4) buildRecap();
+    if(state.step===5){
+      drawInviteCard();
+      $('#inAppHint').hidden = !isInAppBrowser();
+      updateReplyButton();
+      setTimeout(()=>{
+        if(state.step === 5) showDevNudgeIfAppropriate(); // only if still there 4 seconds later
+      }, 4000);
+    }
+    renderCountdowns(); // instant refresh — the 30s clock (started once at boot) keeps it live after that
+    window.scrollTo({top:0, behavior: prefersReducedMotion ? 'auto' : 'smooth'});
+  }
+  document.addEventListener('click', (e)=>{
+    if(e.target.matches('[data-next]')) goToStep(state.step+1);
+    if(e.target.matches('[data-back]')) goToStep(state.step-1);
+  });
+
+  /* ==========================================================================
+     STEP 1 — MOOD GRID
+     ========================================================================== */
+  const MOODS = [
+    {emoji:'🥬', label:'Sarson Saag'}, {emoji:'🫓', label:'Makki Roti'}, {emoji:'🍛', label:'Chole Bhature'},
+    {emoji:'🍞', label:'Amritsari Kulcha'}, {emoji:'🍚', label:'Rajma Chawal'}, {emoji:'🥘', label:'Himachali Dham'},
+    {emoji:'🥟', label:'Siddu'}, {emoji:'🍲', label:'Madra'}, {emoji:'🥛', label:'Lassi'}
+  ];
+  function buildMoodGrid(){
+    const grid = $('#moodGrid');
+    grid.innerHTML = '';
+    MOODS.forEach(m=>{
+      const btn = document.createElement('button');
+      btn.className = 'mood-item';
+      btn.type = 'button';
+      btn.setAttribute('aria-pressed', 'false');
+      btn.innerHTML = `<span class="emoji" aria-hidden="true">${m.emoji}</span><span>${m.label}</span>`;
+      btn.addEventListener('click', ()=>{
+        btn.classList.toggle('selected');
+        const nowSelected = btn.classList.contains('selected');
+        btn.setAttribute('aria-pressed', String(nowSelected));
+        if(nowSelected) state.mood.push(m.label);
+        else state.mood = state.mood.filter(x=>x!==m.label);
+        $('#moodNext').removeAttribute('disabled');
+        buzz(10);
+        saveDraft();
+      });
+      grid.appendChild(btn);
+    });
+  }
+
+  /* ==========================================================================
+     STEP 2 — CALENDAR (built live from today's real date, nothing hardcoded)
+     ========================================================================== */
+  const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const WEEKDAYS = ['Su','Mo','Tu','We','Th','Fr','Sa'];
+
+  function renderCalendar(){
+    const cursor = state.calMonthCursor;
+    $('#calMonthLabel').textContent = `${MONTH_NAMES[cursor.getMonth()]} ${cursor.getFullYear()}`;
+
+    const grid = $('#calGrid');
+    grid.innerHTML = '';
+    WEEKDAYS.forEach(w=>{
+      const el = document.createElement('div');
+      el.className = 'wd'; el.textContent = w;
+      grid.appendChild(el);
+    });
+
+    const firstOfMonth = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
+    const startPad = firstOfMonth.getDay();
+    const daysInMonth = new Date(cursor.getFullYear(), cursor.getMonth()+1, 0).getDate();
+    const today = new Date(); today.setHours(0,0,0,0);
+
+    for(let i=0;i<startPad;i++){
+      const pad = document.createElement('div');
+      pad.className = 'cal-day pad';
+      grid.appendChild(pad);
+    }
+    for(let day=1; day<=daysInMonth; day++){
+      const cellDate = new Date(cursor.getFullYear(), cursor.getMonth(), day);
+      const cell = document.createElement('button');
+      cell.type='button';
+      cell.className = 'cal-day';
+      cell.textContent = day;
+      cell.setAttribute('aria-label', cellDate.toLocaleDateString(undefined, { weekday:'long', month:'long', day:'numeric', year:'numeric' }));
+      if(cellDate < today){
+        cell.classList.add('past');
+        cell.disabled = true;                 // real disabled state, not just a visual dimming
+        cell.setAttribute('aria-disabled', 'true');
+      }
+      if(cellDate.getTime() === today.getTime()) cell.classList.add('today');
+      const isSelected = state.date && cellDate.getTime() === state.date.getTime();
+      if(isSelected) cell.classList.add('selected');
+      cell.setAttribute('aria-pressed', String(!!isSelected));
+      cell.addEventListener('click', ()=>{
+        state.date = cellDate;
+        $('#dateNext').removeAttribute('disabled');
+        renderCalendar();
+        renderCountdowns();
+        renderWeatherTip();
+        buzz(12);
+        saveDraft();
+      });
+      grid.appendChild(cell);
+    }
+  }
+  $('#calPrev').addEventListener('click', ()=>{
+    state.calMonthCursor = new Date(state.calMonthCursor.getFullYear(), state.calMonthCursor.getMonth()-1, 1);
+    renderCalendar();
+  });
+  $('#calNext').addEventListener('click', ()=>{
+    state.calMonthCursor = new Date(state.calMonthCursor.getFullYear(), state.calMonthCursor.getMonth()+1, 1);
+    renderCalendar();
+  });
+
+  /* ==========================================================================
+     STEP 3 — TIME PICKER
+     ========================================================================== */
+  const TIMES = [
+    {label:'Brunch Hour', note:'soft late-morning light', clock:'11:00 AM', hour:11, minute:0},
+    {label:'High Noon', note:'the classic midday hour', clock:'1:00 PM', hour:13, minute:0},
+    {label:'Golden Afternoon', note:'a slow, sunlit finish', clock:'3:00 PM', hour:15, minute:0},
+  ];
+  function buildTimeList(){
+    const list = $('#timeList');
+    list.innerHTML = '';
+    TIMES.forEach(t=>{
+      const item = document.createElement('button');
+      item.type='button';
+      item.className='time-item';
+      item.setAttribute('aria-pressed', 'false');
+      item.innerHTML = `<span><strong>${t.label}</strong><small>${t.note}</small></span><span class="clock">${t.clock}</span>`;
+      item.addEventListener('click', ()=>{
+        $$('.time-item', list).forEach(i=>{ i.classList.remove('selected'); i.setAttribute('aria-pressed','false'); });
+        item.classList.add('selected');
+        item.setAttribute('aria-pressed', 'true');
+        state.time = t;
+        $('#timeNext').removeAttribute('disabled');
+        renderCountdowns();
+        buzz(12);
+        saveDraft();
+      });
+      list.appendChild(item);
+    });
+  }
+
+  /* ---- optional personal note, saved as the visitor types ---- */
+  $('#noteInput').addEventListener('input', (e)=>{
+    state.note = e.target.value.trim();
+    saveDraft();
+  });
+
+  $('#songInput').addEventListener('input', (e)=>{
+    state.song = e.target.value.trim();
+    saveDraft();
+  });
+
+  $('#venueInput').addEventListener('input', (e)=>{
+    state.venue = e.target.value.trim();
+    saveDraft();
+  });
+
+  /* ---- "surprise me" venue suggestions ----
+     A small curated list, loosely themed to whichever dishes were picked
+     in Question 1 — a Punjabi/Himachali pick nudges toward cozier, more
+     regional suggestions; anything else (or nothing picked yet) falls
+     back to a general list. No maps API, no location data — just a
+     lighthearted nudge, easily overwritten by typing something specific. */
+  const VENUE_IDEAS_REGIONAL = [
+    'a corner table at a favorite dhaba', 'a rooftop with mountain views',
+    'a cozy café with proper chai', 'a quiet spot by the river',
+    'the terrace of an old Himachali café', 'a bustling local market walk first, then dinner'
+  ];
+  const VENUE_IDEAS_GENERAL = [
+    'a little Italian place with candlelight', 'a park bench and good takeout',
+    'that new café you have been wanting to try', 'a rooftop with a view',
+    'somewhere with live music', 'a quiet corner booth, just us'
+  ];
+  $('#venueSurpriseBtn').addEventListener('click', ()=>{
+    const regionalDishes = ['Sarson Saag','Makki Roti','Chole Bhature','Amritsari Kulcha','Rajma Chawal','Himachali Dham','Siddu','Madra','Lassi'];
+    const leansRegional = state.mood.some(m => regionalDishes.includes(m));
+    const pool = leansRegional ? VENUE_IDEAS_REGIONAL : VENUE_IDEAS_GENERAL;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    $('#venueInput').value = pick;
+    state.venue = pick;
+    buzz(10);
+    saveDraft();
+  });
+
+  /* ---- photo picker: read entirely client-side, never uploaded anywhere ---- */
+  /* The visible "Choose photo" control is a real button (not a label
+     pointing at the hidden input) specifically so it's reachable by
+     keyboard — a <label> is never part of the natural tab order, so
+     relying on one alone would leave keyboard-only visitors with no way
+     to open the file picker at all. */
+  $('#photoPickBtn').addEventListener('click', ()=> $('#photoInput').click());
+
+  $('#photoInput').addEventListener('change', (e)=>{
+    const file = e.target.files && e.target.files[0];
+    if(!file) return;
+    if(!file.type.startsWith('image/')){
+      setStatus('That file doesn\'t look like an image — try a photo instead.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = ()=>{
+      const img = new Image();
+      img.onload = ()=>{
+        state.photoImg = img;
+        $('#photoPreview').style.backgroundImage = `url("${reader.result}")`;
+        $('#photoPickBtn').textContent = 'Change photo';
+        $('#photoStatus').textContent = 'Photo added.';
+        if(state.step === 5) drawInviteCard(); // redraw immediately if already on the keepsake screen
+      };
+      img.onerror = ()=>{
+        setStatus('Could not read that image — try a different photo.');
+        $('#photoStatus').textContent = 'That photo could not be read.';
+      };
+      img.src = reader.result;
+    };
+    reader.onerror = ()=>{
+      setStatus('Could not read that image — try a different photo.');
+      $('#photoStatus').textContent = 'That photo could not be read.';
+    };
+    reader.readAsDataURL(file);
+  });
+
+  /* ==========================================================================
+     STEP 4 — THE QUESTION: recap text + the shy "No" seal + confetti
+     ========================================================================== */
+  function fmtDate(d){
+    if(!d) return 'a date we still need to pick';
+    return d.toLocaleDateString(undefined, { weekday:'long', month:'long', day:'numeric' });
+  }
+  function buildRecap(){
+    const list = $('#recapList');
+    list.innerHTML = '';
+    const rows = [
+      { label:'Menu', value: state.mood.length ? state.mood.join(', ') : 'a surprise menu', step:1 },
+      { label:'Date', value: fmtDate(state.date), step:2 },
+      { label:'Time', value: state.time ? `${state.time.label} · ${state.time.clock}` : 'still to pick', step:3 },
+    ];
+    if(state.venue) rows.push({ label:'Meeting spot', value: `📍 ${state.venue}`, step:3 });
+    if(state.song) rows.push({ label:'Soundtrack', value: `🎵 ${state.song}`, step:3 });
+    if(state.note) rows.push({ label:'Your note', value: state.note, step:3 });
+
+    rows.forEach(r=>{
+      const li = document.createElement('li');
+
+      // Built with real DOM nodes and textContent rather than innerHTML —
+      // the "note" row can contain anything the visitor typed, so it must
+      // never be interpreted as markup.
+      const textWrap = document.createElement('span');
+      const labelSpan = document.createElement('span');
+      labelSpan.className = 'recap-label';
+      labelSpan.textContent = r.label;
+      textWrap.appendChild(labelSpan);
+      textWrap.appendChild(document.createTextNode(r.value));
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.textContent = 'Edit';
+      editBtn.setAttribute('aria-label', `Edit ${r.label.toLowerCase()}`);
+      editBtn.addEventListener('click', ()=> goToStep(r.step));
+
+      li.appendChild(textWrap);
+      li.appendChild(editBtn);
+      list.appendChild(li);
+    });
+  }
+
+  let dodgeCount = 0;
+  const noWrap = $('#noWrap');
+  const noBtn = $('#noBtn');
+  function dodgeNo(){
+    if(dodgeCount >= 4) return; // after a few playful dodges, let it be caught — choice stays real
+    dodgeCount++;
+    // Scale the dodge distance to the card's actual size so the button
+    // never leaps outside a small phone screen — safe on a 280px-wide
+    // foldable cover display just as much as a 1440px desktop.
+    const cardBox = noWrap.closest('.card').getBoundingClientRect();
+    const maxX = Math.min(70, cardBox.width * 0.22);
+    const maxY = Math.min(40, cardBox.height * 0.06);
+    const x = (Math.random()*2-1)*maxX;
+    const y = (Math.random()*2-1)*maxY;
+    noBtn.style.transform = `translate(${x}px, ${y}px)`;
+  }
+  noBtn.addEventListener('mouseenter', dodgeNo);
+  noBtn.addEventListener('touchstart', (e)=>{ e.preventDefault(); dodgeNo(); }, {passive:false});
+  noBtn.addEventListener('click', ()=>{
+    // respected: clicking "no" is always allowed once it's been caught
+    $('#finePrint').textContent = isHindi()
+      ? 'कोई बात नहीं — पूरी तरह ठीक है। जब भी तुम तैयार हो, मैं यहीं हूँ। 💌'
+      : "That's okay — completely okay. Whenever you're ready, I'm here. 💌";
+  });
+
+  function spawnConfetti(){
+    if(prefersReducedMotion) return;
+    // Reads the *current* theme's colors straight from the CSS custom
+    // properties, rather than a hardcoded gold-theme array — so the
+    // celebratory burst always matches whichever palette is active
+    // (Gold, Emerald, or Sapphire), instead of always looking gold.
+    const rootStyle = getComputedStyle(document.documentElement);
+    let colors = [
+      rootStyle.getPropertyValue('--gold').trim(),
+      rootStyle.getPropertyValue('--rose').trim(),
+      rootStyle.getPropertyValue('--plum').trim(),
+      rootStyle.getPropertyValue('--blush').trim(),
+      rootStyle.getPropertyValue('--gold-light').trim(),
+    ].filter(Boolean);
+    if(colors.length === 0) colors = ['#C69433', '#E2A79E', '#35213C']; // should never happen, but confetti should never silently render invisible
+    for(let i=0;i<36;i++){
+      const p = document.createElement('div');
+      p.className = 'confetti-piece';
+      const angle = Math.random()*Math.PI*2;
+      const dist = 120 + Math.random()*180;
+      p.style.setProperty('--tx', `${Math.cos(angle)*dist}px`);
+      p.style.setProperty('--ty', `${Math.sin(angle)*dist - 60}px`);
+      p.style.setProperty('--rot', `${Math.random()*720-360}deg`);
+      p.style.background = colors[i % colors.length];
+      p.style.animationDelay = `${Math.random()*0.15}s`;
+      document.body.appendChild(p);
+      setTimeout(()=>p.remove(), 1600);
+    }
+  }
+
+  $('#yesBtn').addEventListener('click', ()=>{
+    spawnConfetti();
+    buzz([15, 40, 15]);
+    playChime();
+    setTimeout(()=> goToStep(5), 350);
+  });
+
+  /* ==========================================================================
+     STEP 5 — THE KEEPSAKE CARD
+     Hand-drawn on <canvas> (no libraries) so it can be downloaded as a real
+     PNG image — the "screenshot to share" the whole journey builds toward.
+     ========================================================================== */
+  function wrapText(ctx, text, x, y, maxWidth, lineHeight){
+    const words = text.split(' ');
+    let line = '';
+    const lines = [];
+    for(const word of words){
+      const test = line + word + ' ';
+      if(ctx.measureText(test).width > maxWidth && line !== ''){
+        lines.push(line.trim());
+        line = word + ' ';
+      } else {
+        line = test;
+      }
+    }
+    lines.push(line.trim());
+    lines.forEach((l,i)=> ctx.fillText(l, x, y + i*lineHeight));
+    return lines.length;
+  }
+
+  function drawInviteCard(){
+    const canvas = $('#inviteCanvas');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+
+    // --- background: deep plum-to-navy gradient, like folded card stock ---
+    const bg = ctx.createLinearGradient(0,0,W,H);
+    bg.addColorStop(0, '#2A1B33');
+    bg.addColorStop(0.55, '#3B2545');
+    bg.addColorStop(1, '#22314F');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0,0,W,H);
+
+    // --- soft radial glow behind the center, like candlelight ---
+    const glow = ctx.createRadialGradient(W/2, H*0.38, 40, W/2, H*0.38, W*0.6);
+    glow.addColorStop(0, 'rgba(233,200,119,0.25)');
+    glow.addColorStop(1, 'rgba(233,200,119,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0,0,W,H);
+
+    // --- deckled gold border, hand-drawn as a dashed inset rectangle ---
+    ctx.strokeStyle = 'rgba(233,200,119,0.65)';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([2, 14]);
+    ctx.strokeRect(46, 46, W-92, H-92);
+    ctx.setLineDash([]);
+
+    // --- eyebrow ---
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#E9C877';
+    ctx.font = '600 26px Georgia, serif';
+    ctx.fillText('S A V E   T H E   D A T E', W/2, 190);
+
+    // --- headline: two names ---
+    // Long typed names would otherwise run straight off the edge of the
+    // card at a fixed font size, so we measure first and shrink to fit.
+    const you = state.yourName || 'Me';
+    const her = state.herName || 'You';
+    const maxNameWidth = W - 220;
+    function fitNameFont(text){
+      let fontSize = 64;
+      ctx.font = `400 ${fontSize}px Georgia, serif`;
+      while(ctx.measureText(text).width > maxNameWidth && fontSize > 28){
+        fontSize -= 2;
+        ctx.font = `400 ${fontSize}px Georgia, serif`;
+      }
+      return fontSize;
+    }
+    ctx.fillStyle = '#FBF3EA';
+    ctx.font = `400 ${fitNameFont(you)}px Georgia, serif`;
+    ctx.fillText(you, W/2, 320);
+    ctx.font = 'italic 34px Georgia, serif';
+    ctx.fillStyle = 'rgba(251,243,234,0.75)';
+    ctx.fillText('&', W/2, 372);
+    ctx.fillStyle = '#FBF3EA';
+    ctx.font = `400 ${fitNameFont(her)}px Georgia, serif`;
+    ctx.fillText(her, W/2, 440);
+
+    // --- small heart divider ---
+    ctx.fillStyle = '#E2A79E';
+    ctx.beginPath();
+    ctx.arc(W/2-10, 480, 10, 0, Math.PI*2);
+    ctx.arc(W/2+10, 480, 10, 0, Math.PI*2);
+    ctx.moveTo(W/2-20, 486);
+    ctx.lineTo(W/2, 512);
+    ctx.lineTo(W/2+20, 486);
+    ctx.fill();
+
+    // --- date / time block ---
+    ctx.font = '600 30px Georgia, serif';
+    ctx.fillStyle = '#F5D9CE';
+    ctx.fillText(fmtDate(state.date), W/2, 610);
+
+    ctx.font = '400 26px Georgia, serif';
+    ctx.fillStyle = 'rgba(251,243,234,0.85)';
+    const timeLine = state.time ? `${state.time.label}  ·  ${state.time.clock}` : 'time to be confirmed';
+    ctx.fillText(timeLine, W/2, 656);
+
+    // --- optional venue line, pushing the menu line down to make room ---
+    let menuStartY = 710;
+    if(state.venue){
+      ctx.font = 'italic 22px Georgia, serif';
+      ctx.fillStyle = 'rgba(226,167,158,0.8)';
+      ctx.fillText(`📍 ${state.venue}`, W/2, 692);
+      menuStartY = 746;
+    }
+
+    // --- menu line, wrapped to fit ---
+    ctx.font = '400 24px Georgia, serif';
+    ctx.fillStyle = 'rgba(251,243,234,0.65)';
+    const foodLine = state.mood.length ? state.mood.join('   •   ') : 'a surprise menu';
+    const foodLineCount = wrapText(ctx, foodLine, W/2, menuStartY, W-180, 32);
+
+    // --- optional "soundtrack for the evening", then the optional
+    //     personal note beneath it — each stacked using the real number
+    //     of lines the previous one wrapped to, so nothing ever overlaps ---
+    let cursorY = menuStartY + foodLineCount * 32 + 26;
+    if(state.song){
+      ctx.font = 'italic 22px Georgia, serif';
+      ctx.fillStyle = 'rgba(226,167,158,0.8)';
+      const songLineCount = wrapText(ctx, `🎵 ${state.song}`, W/2, cursorY, W-220, 28);
+      cursorY += songLineCount * 28 + 10;
+    }
+    if(state.note){
+      ctx.font = 'italic 22px Georgia, serif';
+      ctx.fillStyle = 'rgba(233,200,119,0.75)';
+      wrapText(ctx, `“${state.note}”`, W/2, cursorY, W-220, 28);
+    }
+
+    // --- lower ribbon: "the answer was yes" ---
+    ctx.fillStyle = 'rgba(233,200,119,0.14)';
+    ctx.fillRect(0, H-260, W, 130);
+    ctx.fillStyle = '#E9C877';
+    ctx.font = 'italic 30px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('“ she said yes. ”', W/2, H-190);
+
+    // --- pinned photo, if one was chosen — tucked into the left side of
+    //     the ribbon band, clear of the centered quote text above and the
+    //     centered footer signature below, so it never overlaps either ---
+    if(state.photoImg){
+      const r = 62, cx = 150, cy = H - 195;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI*2);
+      ctx.closePath();
+      ctx.clip();
+      // cover-fit the photo into the circle, regardless of its own aspect ratio
+      const iw = state.photoImg.width, ih = state.photoImg.height;
+      const scale = Math.max((r*2)/iw, (r*2)/ih);
+      const dw = iw*scale, dh = ih*scale;
+      ctx.drawImage(state.photoImg, cx - dw/2, cy - dh/2, dw, dh);
+      ctx.restore();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI*2);
+      ctx.strokeStyle = '#E9C877';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+
+    // --- footer signature ---
+    ctx.font = '500 20px Georgia, serif';
+    ctx.fillStyle = 'rgba(251,243,234,0.55)';
+    ctx.fillText('a small invitation, made by hand', W/2, H-70);
+  }
+
+  /* ---- detect Instagram/Facebook/TikTok-style in-app browsers ----
+     These embedded WebViews intentionally block real file downloads.
+     When code tries the normal <a download> trick, the WebView instead
+     attempts to *navigate* to the file data as if it were a page, fails,
+     and shows its own generic "Page can't be loaded" screen — that's a
+     platform restriction, not something to paper over, so each handler
+     below changes strategy entirely when it detects one of these. */
+  function isInAppBrowser(){
+    const ua = navigator.userAgent || '';
+    return /Instagram|FBAN|FBAV|Line\/|MicroMessenger|TikTok|BytedanceWebview|Snapchat/i.test(ua);
+  }
+
+  /* Both calendar-file buttons (the date itself, and the yearly
+     anniversary reminder) hit the exact same wall in these browsers and
+     need the exact same message — written once here instead of
+     copy-pasted in two places where it could quietly drift out of sync
+     if one copy were ever edited and the other forgotten. */
+  function blockDownloadIfInAppBrowser(){
+    if(!isInAppBrowser()) return false;
+    setStatus('This in-app browser blocks calendar downloads — tap ⋯ and open in Chrome or Safari instead.');
+    return true;
+  }
+
+  /* ---- Download the canvas as a real PNG file ---- */
+  $('#downloadBtn').addEventListener('click', ()=>{
+    const canvas = $('#inviteCanvas');
+
+    if(isInAppBrowser()){
+      // Skip the download-attribute trick — open the image as an
+      // ordinary page instead. That's a normal navigation (which these
+      // WebViews handle fine), and a long-press on the image lets it
+      // actually be saved from there.
+      const dataUrl = canvas.toDataURL('image/png');
+      const win = window.open('', '_blank');
+      if(win){
+        win.document.write(
+          '<title>Our Date Invitation</title>' +
+          '<body style="margin:0;background:#111;display:flex;align-items:center;' +
+          'justify-content:center;min-height:100vh;">' +
+          '<img src="' + dataUrl + '" alt="Save this image" style="max-width:100%;height:auto;" />' +
+          '</body>'
+        );
+        setStatus('Long-press the image and choose "Save image" to keep it. 💛');
+      } else {
+        setStatus('This in-app browser blocks downloads — tap ⋯ and open in Chrome or Safari instead.');
+      }
+      return;
+    }
+
+    try{
+      canvas.toBlob((blob)=>{
+        if(!blob){ setStatus('Could not create the image — please try again.'); return; }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'our-date-invitation.png';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        setStatus('Saved — check your downloads. 💛');
+      }, 'image/png');
+    }catch(err){
+      setStatus('Downloading failed here — try opening this page in Chrome or Safari.');
+    }
+  });
+
+  /* ---- Native share sheet, when the browser supports sharing files ---- */
+  $('#shareBtn').addEventListener('click', async ()=>{
+    const canvas = $('#inviteCanvas');
+    canvas.toBlob(async (blob)=>{
+      if(!blob){ setStatus('Could not create the image — please try again.'); return; }
+      const file = new File([blob], 'our-date-invitation.png', { type:'image/png' });
+      if(navigator.canShare && navigator.canShare({ files:[file] })){
+        try{
+          await navigator.share({ files:[file], title:'It\'s a date', text:'Save the date 💛' });
+          setStatus('Shared!');
+        }catch(err){ /* visitor cancelled the share sheet — nothing to do */ }
+      } else if(isInAppBrowser()){
+        setStatus('This in-app browser can\'t share files — tap ⋯ and open in Chrome or Safari instead.');
+      } else {
+        setStatus('Sharing isn\'t supported here — use "Download image" instead.');
+      }
+    }, 'image/png');
+  });
+
+  /* ---- Build a real .ics calendar file, entirely offline ---- */
+  function pad2(n){ return String(n).padStart(2,'0'); }
+  function toICSDate(d, hour, minute){
+    return `${d.getFullYear()}${pad2(d.getMonth()+1)}${pad2(d.getDate())}T${pad2(hour)}${pad2(minute)}00`;
+  }
+  // The iCalendar spec (RFC 5545) treats backslash, comma, semicolon, and
+  // newline as structural characters — any of those left un-escaped in a
+  // name or note can quietly corrupt the file. This is the one-line fix.
+  function icsEscape(text){
+    return String(text)
+      .replace(/\\/g, '\\\\')
+      .replace(/,/g, '\\,')
+      .replace(/;/g, '\\;')
+      .replace(/\n/g, '\\n');
+  }
+  $('#icsBtn').addEventListener('click', ()=>{
+    if(!state.date || !state.time){ setStatus('Pick a date and time first!'); return; }
+    if(blockDownloadIfInAppBrowser()) return;
+
+    // Real Date arithmetic for the end time, rather than a raw hour+2
+    // modulo — that keeps this correct even if a future time slot ever
+    // crosses midnight.
+    const startDate = new Date(state.date);
+    startDate.setHours(state.time.hour, state.time.minute, 0, 0);
+    const endDate = new Date(startDate.getTime() + 2 * 60 * 60 * 1000);
+
+    const start = toICSDate(startDate, startDate.getHours(), startDate.getMinutes());
+    const end = toICSDate(endDate, endDate.getHours(), endDate.getMinutes());
+    const you = state.yourName || 'Me';
+    const her = state.herName || 'You';
+    const now = new Date();
+    const wantsReminder = $('#reminderToggle').checked;
+    const ics = [
+      'BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//our-date-invitation//EN','CALSCALE:GREGORIAN',
+      'BEGIN:VEVENT',
+      `UID:${Date.now()}@our-date-invitation`,
+      `DTSTAMP:${toICSDate(now, now.getHours(), now.getMinutes())}`,
+      `DTSTART:${start}`,
+      `DTEND:${end}`,
+      `SUMMARY:${icsEscape(you + ' & ' + her + ' — our date')}`,
+      `DESCRIPTION:${icsEscape((state.mood.length ? state.mood.join(', ') : 'A lovely afternoon') + ' at ' + state.time.clock + '.' + (state.song ? ' Soundtrack: ' + state.song + '.' : '') + (state.note ? ' Note: ' + state.note : ''))}`,
+      ...(state.venue ? [`LOCATION:${icsEscape(state.venue)}`] : []),
+      // VALARM adds a real reminder inside the calendar file itself —
+      // most calendar apps will surface this as a native notification,
+      // not just a static entry sitting on the calendar.
+      ...(wantsReminder ? [
+        'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Reminder', 'TRIGGER:-PT1H', 'END:VALARM'
+      ] : []),
+      'END:VEVENT','END:VCALENDAR'
+    ].join('\r\n');
+
+    try{
+      const blob = new Blob([ics], { type:'text/calendar' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'our-date.ics';
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+      setStatus('Added — open the file to drop it in your calendar. 📅');
+    }catch(err){
+      setStatus('Adding to calendar failed here — try opening this page in Chrome or Safari.');
+    }
+  });
+
+  /* ==========================================================================
+     YEARLY ANNIVERSARY REMINDER — a second, separate calendar file from
+     "Add to calendar": that one is the date itself, this one is a
+     recurring yearly nudge on the same calendar day for years afterward.
+     Deliberately its own file/button rather than bundled into the same
+     event, since "remind me this happened" is a genuinely different kind
+     of reminder than "here's when to show up."
+     ========================================================================== */
+  $('#anniversaryBtn').addEventListener('click', ()=>{
+    if(!state.date){ setStatus('Pick a date first!'); return; }
+    if(blockDownloadIfInAppBrowser()) return;
+    const you = state.yourName || 'Me';
+    const her = state.herName || 'You';
+    const now = new Date();
+    const anniversaryDate = new Date(state.date);
+    anniversaryDate.setHours(9, 0, 0, 0); // a gentle 9am nudge, independent of whatever hour the date itself was
+    const start = toICSDate(anniversaryDate, 9, 0);
+    const ics = [
+      'BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//our-date-invitation//EN','CALSCALE:GREGORIAN',
+      'BEGIN:VEVENT',
+      `UID:${Date.now()}-anniversary@our-date-invitation`,
+      `DTSTAMP:${toICSDate(now, now.getHours(), now.getMinutes())}`,
+      `DTSTART:${start}`,
+      `DTEND:${toICSDate(anniversaryDate, 9, 30)}`,
+      'RRULE:FREQ=YEARLY;COUNT=25',
+      `SUMMARY:${icsEscape('💛 ' + you + ' & ' + her + ' — first date anniversary')}`,
+      `DESCRIPTION:${icsEscape('The anniversary of the day ' + fmtDate(state.date) + ' started something good.')}`,
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Anniversary reminder', 'TRIGGER:-P1D', 'END:VALARM',
+      'END:VEVENT','END:VCALENDAR'
+    ].join('\r\n');
+
+    try{
+      const blob = new Blob([ics], { type:'text/calendar' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'first-date-anniversary.ics';
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+      setStatus('A yearly reminder is ready — open the file to add it. 💛');
+    }catch(err){
+      setStatus('Could not create that reminder here — try opening this page in Chrome or Safari.');
+    }
+  });
+
+  let statusTimer;
+  function setStatus(msg){
+    const el = $('#statusMsg');
+    el.textContent = msg;
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(()=> el.textContent = '', 4000);
+  }
+
+  /* ==========================================================================
+     AMBIENT PETALS — a quiet full-screen canvas animation running behind
+     every step. Each "petal" is just a soft rotated ellipse drifting down.
+     ========================================================================== */
+  function initPetals(){
+    const canvas = $('#petals');
+    const ctx = canvas.getContext('2d');
+    let W, H, petals = [];
+
+    function resize(){
+      W = canvas.width  = window.innerWidth  * devicePixelRatio;
+      H = canvas.height = window.innerHeight * devicePixelRatio;
+      canvas.style.width = window.innerWidth + 'px';
+      canvas.style.height = window.innerHeight + 'px';
+    }
+    function makePetal(){
+      // Read the *current* theme's accent colors each time a petal is
+      // created or recycled (not hardcoded) — petals loop back to the
+      // top every few seconds, so switching themes causes them to drift
+      // into the new palette naturally within moments, rather than
+      // staying permanently gold-tinted regardless of the chosen theme.
+      const rootStyle = getComputedStyle(document.documentElement);
+      const roseRgb = rootStyle.getPropertyValue('--rose-rgb').trim() || '226,167,158';
+      const goldRgb = rootStyle.getPropertyValue('--gold-rgb').trim() || '198,148,51';
+      return {
+        x: Math.random()*W,
+        y: Math.random()*H - H,
+        r: (6 + Math.random()*10) * devicePixelRatio,
+        speed: (0.25 + Math.random()*0.55) * devicePixelRatio,
+        drift: (Math.random()*0.6 - 0.3),
+        angle: Math.random()*Math.PI*2,
+        spin: (Math.random()*0.02 - 0.01),
+        hue: Math.random() > 0.5 ? roseRgb : goldRgb,
+        alpha: 0.10 + Math.random()*0.16
+      };
+    }
+    function setup(){
+      resize();
+      const count = window.innerWidth < 480 ? 14 : 22;
+      petals = Array.from({length:count}, makePetal);
+    }
+    function tick(){
+      ctx.clearRect(0,0,W,H);
+      petals.forEach(p=>{
+        p.y += p.speed;
+        p.x += p.drift;
+        p.angle += p.spin;
+        if(p.y - p.r > H){ Object.assign(p, makePetal(), {y:-p.r}); }
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.angle);
+        ctx.fillStyle = `rgba(${p.hue},${p.alpha})`;
+        ctx.beginPath();
+        ctx.ellipse(0,0, p.r, p.r*0.6, 0, 0, Math.PI*2);
+        ctx.fill();
+        ctx.restore();
+      });
+      if(!prefersReducedMotion) requestAnimationFrame(tick);
+    }
+    window.addEventListener('resize', debounce(setup, 150));
+    setup();
+    tick(); // draw at least one frame even if motion is reduced
+  }
+
+  /* A small, general-purpose debounce — used here so rapid-fire resize
+     events (dragging a desktop window, a mobile browser's URL bar
+     collapsing/expanding, an orientation change settling) don't each
+     trigger a full canvas resize and petal regeneration. Only the last
+     event in a burst actually does the work. */
+  function debounce(fn, wait){
+    let timer = null;
+    return function(...args){
+      clearTimeout(timer);
+      timer = setTimeout(()=> fn.apply(this, args), wait);
+    };
+  }
+
+  /* ==========================================================================
+     PWA — ICONS, MANIFEST, INSTALL PROMPT
+     Everything in this block exists so the page can be "installed" like a
+     real app. The icon and the manifest are both built right here in
+     JavaScript — no separate image or .json file needed for either one.
+     (No service worker is registered here, so there's no offline caching
+     — the app simply needs a connection each time it's opened, in
+     exchange for staying a single, dependency-free file.)
+     ========================================================================== */
+
+  /* ---- draw a simple wax-seal app icon on an offscreen canvas ----
+     Same visual language as the invitation card: plum-to-gold, a small
+     heart mark. Returns a real PNG data URL, built without any image file. */
+  function drawAppIcon(size){
+    const c = document.createElement('canvas');
+    c.width = size; c.height = size;
+    const ctx = c.getContext('2d');
+
+    const bg = ctx.createLinearGradient(0,0,size,size);
+    bg.addColorStop(0, '#3B2545');
+    bg.addColorStop(1, '#22314F');
+    ctx.fillStyle = bg;
+    roundRect(ctx, 0, 0, size, size, size*0.22);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(233,200,119,0.8)';
+    ctx.lineWidth = size*0.025;
+    roundRect(ctx, size*0.07, size*0.07, size*0.86, size*0.86, size*0.18);
+    ctx.stroke();
+
+    // a small hand-drawn heart, centered
+    const s = size*0.34;
+    const cx = size/2, cy = size/2 + size*0.03;
+    ctx.fillStyle = '#E9C877';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + s*0.32);
+    ctx.bezierCurveTo(cx - s*0.55, cy - s*0.22, cx - s*0.18, cy - s*0.62, cx, cy - s*0.18);
+    ctx.bezierCurveTo(cx + s*0.18, cy - s*0.62, cx + s*0.55, cy - s*0.22, cx, cy + s*0.32);
+    ctx.fill();
+
+    return c.toDataURL('image/png');
+  }
+  function roundRect(ctx,x,y,w,h,r){
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r);
+    ctx.arcTo(x,y,x+w,y,r);
+    ctx.closePath();
+  }
+
+  /* ---- build the manifest in memory and hand the browser a Blob URL for it ----
+     This genuinely works with zero extra files. */
+  function setupManifestAndIcons(){
+    const icon192 = drawAppIcon(192);
+    const icon512 = drawAppIcon(512);
+    const iconApple = drawAppIcon(180);
+
+    $('#faviconLink').href = icon192;
+    $('#appleIconLink').href = iconApple;
+
+    const manifest = {
+      name: "Will You Go On A Date With Me?",
+      short_name: "Our Date",
+      description: "A private, hand-made invitation for one very specific question.",
+      start_url: "./",
+      scope: "./",
+      display: "standalone",
+      orientation: "portrait-primary",
+      background_color: "#FBF3EA",
+      theme_color: "#3B2545",
+      icons: [
+        { src: icon192, sizes: "192x192", type: "image/png", purpose: "any maskable" },
+        { src: icon512, sizes: "512x512", type: "image/png", purpose: "any maskable" }
+      ]
+    };
+    const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+    $('#manifestLink').href = URL.createObjectURL(blob);
+  }
+
+  /* ---- the "Install this as an app" button ----
+     Chrome/Edge/Android fire `beforeinstallprompt` when install is possible;
+     we hold onto that event and trigger it ourselves from our own button
+     (a nicer moment than the browser's default mini-infobar). iOS Safari
+     never fires this event at all — there, "installing" only happens through
+     the Share sheet, so we show a short instruction there instead. */
+  let deferredInstallEvent = null;
+  window.addEventListener('beforeinstallprompt', (e)=>{
+    e.preventDefault();
+    deferredInstallEvent = e;
+    $('#installBtn').hidden = false;
+  });
+  $('#installBtn').addEventListener('click', async ()=>{
+    if(!deferredInstallEvent) return;
+    deferredInstallEvent.prompt();
+    await deferredInstallEvent.userChoice;
+    deferredInstallEvent = null;
+    $('#installBtn').hidden = true;
+  });
+  window.addEventListener('appinstalled', ()=>{ $('#installBtn').hidden = true; });
+
+  function showIOSHintIfNeeded(){
+    const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent);
+    const isStandalone = window.navigator.standalone === true
+      || window.matchMedia('(display-mode: standalone)').matches;
+    if(isIOS && !isStandalone) $('#iosInstallHint').hidden = false;
+  }
+
+  /* ---- footer year: always correct, never hand-edited ---- */
+  function setSignatureYear(){
+    $('#signatureYear').textContent = `© ${new Date().getFullYear()} — Avneet Kumar`;
+  }
+
+  /* ==========================================================================
+     SOUND — an instrumental flourish played on "Yes", with a mute toggle.
+     No audio file exists anywhere; every part of this — the notes, the
+     harmonics that give them an instrument-like timbre, and even the
+     reverb — is generated live with the Web Audio API. Browsers require
+     a user gesture before audio can play, so the AudioContext is created
+     lazily on first use, not at page load.
+     ========================================================================== */
+  const SOUND_KEY = 'dateInviteSound_v1';
+  let soundEnabled = true;
+  let audioCtx = null;
+  function getAudioCtx(){
+    if(!audioCtx){
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return null;
+      audioCtx = new AC();
+    }
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+
+  /* ---- a tiny synthetic reverb, built without any impulse-response file ----
+     A short burst of noise, shaped to decay exponentially, is exactly what
+     a ConvolverNode needs to turn dry notes into something that sounds
+     like it's ringing out in a small room. Generated fresh in memory —
+     nothing here is ever loaded from disk. */
+  // Cached across calls — the buffer itself never needs to change, only
+  // the ConvolverNode that wraps it (that part stays cheap to recreate).
+  let cachedReverbBuffer = null;
+  function createSyntheticReverb(ctx, seconds, decay){
+    if(!cachedReverbBuffer){
+      const length = Math.floor(ctx.sampleRate * seconds);
+      cachedReverbBuffer = ctx.createBuffer(2, length, ctx.sampleRate);
+      for(let channel = 0; channel < 2; channel++){
+        const data = cachedReverbBuffer.getChannelData(channel);
+        for(let i = 0; i < length; i++){
+          data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, decay);
+        }
+      }
+    }
+    const convolver = ctx.createConvolver();
+    convolver.buffer = cachedReverbBuffer;
+    return convolver;
+  }
+
+  /* ---- one instrumental note ----
+     A single oscillator reads as an electronic "beep." Layering a
+     fundamental tone with a couple of quieter overtones — the way a
+     real plucked or struck instrument naturally produces harmonics —
+     is what makes this read as a small instrument (something between a
+     kalimba and a music box) instead of a beep. The fast-attack,
+     exponential-decay envelope adds the "pluck." */
+  function playInstrumentNote(ctx, destination, freq, startTime, duration){
+    const harmonics = [
+      { mult: 1, type: 'triangle', gain: 0.5  },  // the fundamental — gives it body
+      { mult: 2, type: 'sine',     gain: 0.18 },  // octave overtone — adds brightness
+      { mult: 3, type: 'sine',     gain: 0.07 },  // a faint upper overtone — adds shimmer
+    ];
+    const noteGain = ctx.createGain();
+    noteGain.connect(destination);
+    noteGain.gain.setValueAtTime(0, startTime);
+    noteGain.gain.linearRampToValueAtTime(1, startTime + 0.012);       // fast pluck attack
+    noteGain.gain.exponentialRampToValueAtTime(0.001, startTime + duration); // natural decay
+
+    harmonics.forEach(h=>{
+      const osc = ctx.createOscillator();
+      osc.type = h.type;
+      osc.frequency.value = freq * h.mult;
+      const hGain = ctx.createGain();
+      hGain.gain.value = h.gain;
+      osc.connect(hGain).connect(noteGain);
+      osc.start(startTime);
+      osc.stop(startTime + duration + 0.05);
+    });
+  }
+
+  function playChime(){
+    if(!soundEnabled) return;
+    const ctx = getAudioCtx();
+    if(!ctx) return;
+    try{
+      const now = ctx.currentTime;
+
+      // master bus: a dry path (the notes themselves) and a wet path
+      // (the same notes run through the synthetic reverb) mixed together
+      const master = ctx.createGain();
+      master.gain.value = 0.9;
+      const dry = ctx.createGain(); dry.gain.value = 0.8;
+      const wet = ctx.createGain(); wet.gain.value = 0.32;
+      const reverb = createSyntheticReverb(ctx, 1.3, 2.2);
+
+      master.connect(dry).connect(ctx.destination);
+      master.connect(reverb).connect(wet).connect(ctx.destination);
+
+      // a short bright arpeggio — C5, E5, G5, C6 — a small major-chord
+      // flourish, plucked out one note at a time
+      const notes = [523.25, 659.25, 783.99, 1046.50];
+      notes.forEach((freq, i)=>{
+        playInstrumentNote(ctx, master, freq, now + i * 0.11, 0.9);
+      });
+    }catch(err){ /* audio isn't essential to the experience — fail silently */ }
+  }
+  function setupSoundToggle(){
+    try{
+      const saved = localStorage.getItem(SOUND_KEY);
+      if(saved !== null) soundEnabled = saved === 'on';
+    }catch(err){ /* default stays on */ }
+    const btn = $('#soundToggle');
+    function render(){
+      btn.textContent = soundEnabled ? '🔈 Sound on' : '🔇 Sound off';
+      btn.setAttribute('aria-pressed', String(!soundEnabled));
+      btn.setAttribute('aria-label', soundEnabled ? 'Mute sound' : 'Unmute sound');
+    }
+    render();
+    btn.addEventListener('click', ()=>{
+      soundEnabled = !soundEnabled;
+      try{ localStorage.setItem(SOUND_KEY, soundEnabled ? 'on' : 'off'); }catch(err){}
+      render();
+    });
+  }
+
+  /* ==========================================================================
+     LANGUAGE TOGGLE — swaps a curated set of the most emotional lines
+     between English and Hindi (elements tagged with data-en/data-hi).
+     This is a tasteful accent, not full site translation — headlines with
+     a live name bound inside them (like "Will you go on a date with me,
+     {name}?") are deliberately left in English, since splitting that
+     sentence around a dynamically-inserted name reads awkwardly in
+     Hindi's different word order.
+     ========================================================================== */
+  const LANG_KEY = 'dateInviteLang_v1';
+  function applyLanguage(lang){
+    document.querySelectorAll('[data-en]').forEach(el=>{
+      const text = lang === 'hi' ? (el.getAttribute('data-hi') || el.getAttribute('data-en')) : el.getAttribute('data-en');
+      el.textContent = text;
+    });
+    const btn = $('#langToggle');
+    btn.textContent = lang === 'hi' ? '🌐 हिंदी' : '🌐 EN';
+    btn.setAttribute('aria-pressed', String(lang === 'hi'));
+    btn.setAttribute('aria-label', lang === 'hi' ? 'Switch to English' : 'Switch to Hindi');
+  }
+  // A single source of truth for "which language is active right now" —
+  // the toggle button's aria-pressed state — so any dynamically-generated
+  // text (the countdown, the "No" button's response) can stay consistent
+  // with whatever the visitor last chose, instead of silently reverting
+  // to English the moment JavaScript generates new text on the fly.
+  function isHindi(){
+    const btn = $('#langToggle');
+    return !!btn && btn.getAttribute('aria-pressed') === 'true';
+  }
+  function setupLanguageToggle(){
+    let lang = 'en';
+    try{ lang = localStorage.getItem(LANG_KEY) || 'en'; }catch(err){}
+    applyLanguage(lang);
+    $('#langToggle').addEventListener('click', ()=>{
+      lang = lang === 'hi' ? 'en' : 'hi';
+      try{ localStorage.setItem(LANG_KEY, lang); }catch(err){}
+      applyLanguage(lang);
+    });
+  }
+
+  /* ==========================================================================
+     COLOR PALETTE SWITCHER — three tasteful themes, applied by overriding
+     the CSS custom properties every color in the page already reads from.
+     The keepsake canvas draws with its own fixed dark plum/gold palette
+     regardless of the chosen UI theme — that's a deliberate choice, not an
+     oversight: the printed/downloaded card is meant to be a consistent
+     keepsake, not something that changes appearance depending on which
+     theme happened to be selected when it was generated.
+     ========================================================================== */
+  const THEME_KEY = 'dateInviteTheme_v1';
+  const THEMES = {
+    gold: {
+      '--cream':'#FBF3EA', '--blush':'#F5D9CE', '--rose':'#E2A79E',
+      '--plum':'#35213C', '--navy':'#202D4C', '--gold':'#C69433', '--gold-light':'#E9C877',
+      '--gold-rgb':'198,148,51', '--gold-light-rgb':'233,200,119', '--rose-rgb':'226,167,158',
+      '--bg-blob-1':'#F8E3D6', '--bg-blob-2':'#F1CFCB', '--bg-blob-3':'#E9D3E4', '--bg-blob-4':'#F0D6DE'
+    },
+    emerald: {
+      '--cream':'#F6FAF7', '--blush':'#DCEFE2', '--rose':'#9FCBAE',
+      '--plum':'#1F3327', '--navy':'#1F4A38', '--gold':'#2F6B4F', '--gold-light':'#7FBF9E',
+      '--gold-rgb':'47,107,79', '--gold-light-rgb':'127,191,158', '--rose-rgb':'159,203,174',
+      '--bg-blob-1':'#E3F3E8', '--bg-blob-2':'#D6EDDD', '--bg-blob-3':'#E8F5EA', '--bg-blob-4':'#DCEFE0'
+    },
+    sapphire: {
+      '--cream':'#F5F8FC', '--blush':'#E2E9F5', '--rose':'#C7D6EC',
+      '--plum':'#1E2A3F', '--navy':'#1E355C', '--gold':'#3A5C99', '--gold-light':'#8FB4E3',
+      '--gold-rgb':'58,92,153', '--gold-light-rgb':'143,180,227', '--rose-rgb':'199,214,236',
+      '--bg-blob-1':'#E3ECF7', '--bg-blob-2':'#D8E6F5', '--bg-blob-3':'#E5EDFA', '--bg-blob-4':'#DCE8F5'
+    }
+  };
+  function applyTheme(name){
+    const theme = THEMES[name] || THEMES.gold;
+    Object.entries(theme).forEach(([prop, val])=> document.documentElement.style.setProperty(prop, val));
+    $$('.palette-swatch').forEach(btn=> btn.setAttribute('aria-pressed', String(btn.dataset.theme === name)));
+  }
+  function setupThemeSwitcher(){
+    let theme = 'gold';
+    try{ theme = localStorage.getItem(THEME_KEY) || 'gold'; }catch(err){}
+    applyTheme(theme);
+    $$('.palette-swatch').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        theme = btn.dataset.theme;
+        applyTheme(theme);
+        try{ localStorage.setItem(THEME_KEY, theme); }catch(err){}
+      });
+    });
+  }
+
+  /* ==========================================================================
+     ICEBREAKER MINI-QUIZ — entirely separate from the real question flow.
+     Three light-hearted questions, then a warm (not scientific!) verdict.
+     Answers aren't stored or used anywhere else — this exists purely to
+     be a little fun before the real questions begin.
+     ========================================================================== */
+  const ICEBREAKER_QUESTIONS = [
+    { q: 'Morning person or night owl?', options: ['Morning person', 'Night owl'] },
+    { q: 'Adventure or comfort?', options: ['Adventure', 'Comfort'] },
+    { q: 'Window seat or aisle seat?', options: ['Window', 'Aisle'] },
+  ];
+  const ICEBREAKER_VERDICTS = [
+    'A very good sign. ✨', 'That bodes well. 💛', 'Off to a promising start. 🌟',
+    'This could be fun. 😄', 'Compatible energy detected. 💫'
+  ];
+  function setupIcebreaker(){
+    let step = 0;
+    const openBtn = $('#icebreakerOpenBtn');
+    const panel = $('#icebreakerPanel');
+    const qEl = $('#icebreakerQuestion');
+    const choicesEl = $('#icebreakerChoices');
+    const resultEl = $('#icebreakerResult');
+
+    function renderQuestion(){
+      resultEl.textContent = '';
+      const current = ICEBREAKER_QUESTIONS[step];
+      qEl.textContent = current.q;
+      choicesEl.innerHTML = '';
+      current.options.forEach(opt=>{
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = opt;
+        btn.addEventListener('click', ()=>{
+          buzz(8);
+          step++;
+          if(step < ICEBREAKER_QUESTIONS.length){
+            renderQuestion();
+          } else {
+            qEl.textContent = '';
+            choicesEl.innerHTML = '';
+            const verdict = ICEBREAKER_VERDICTS[Math.floor(Math.random() * ICEBREAKER_VERDICTS.length)];
+            const score = 82 + Math.floor(Math.random() * 17); // always lands somewhere encouraging — it's for fun, not a real test
+            resultEl.textContent = `✨ ${score}% match — ${verdict}`;
+          }
+        });
+        choicesEl.appendChild(btn);
+      });
+    }
+
+    openBtn.addEventListener('click', ()=>{
+      const willShow = panel.hidden;
+      panel.hidden = !willShow;
+      if(willShow){
+        step = 0;
+        renderQuestion();
+      }
+    });
+  }
+
+  /* ==========================================================================
+     SEALED ENVELOPE — the keepsake card sits behind a closed envelope on
+     first arrival at the final step; tapping "Break the seal" reveals it.
+     Purely a moment of ceremony — the card underneath is always already
+     fully drawn, this just delays looking at it by one deliberate tap.
+     ========================================================================== */
+  /* ==========================================================================
+     BLOOM REVEAL SEQUENCE
+     "Break the seal" no longer just flips a CSS class on the small
+     envelope card — it takes over the full viewport for a few seconds
+     first, so the moment actually reads as a reveal rather than a quick
+     transition. The envelope itself still opens underneath, exactly as
+     before, once the bloom has finished its work.
+     ========================================================================== */
+  const BLOOM_FLOWER_COUNT = 20;
+  const BLOOM_DURATION_MS = 3000;      // the full-screen moment, as requested
+  const BLOOM_FADE_MS = 700;            // must match the .seal-reveal CSS transition duration
+  const FLOWER_EMOJIS = ['🌸', '🌺', '🌷', '💐', '🌼', '🌻'];
+
+  function buildBloomFlowers(){
+    const bloom = $('#bloom');
+    bloom.innerHTML = '';
+    for(let i = 0; i < BLOOM_FLOWER_COUNT; i++){
+      const flower = document.createElement('div');
+      flower.className = 'floating-flower';
+      flower.textContent = FLOWER_EMOJIS[Math.floor(Math.random() * FLOWER_EMOJIS.length)];
+      flower.style.left = `${Math.random() * 100}%`;
+      flower.style.setProperty('--flower-size', `${22 + Math.random() * 26}px`);
+      flower.style.setProperty('--flower-duration', `${2.2 + Math.random() * 1.6}s`);
+      flower.style.setProperty('--flower-delay', `${Math.random() * 1.4}s`);
+      flower.style.setProperty('--flower-drift', `${(Math.random() * 2 - 1) * 80}px`);
+      flower.style.setProperty('--flower-spin', `${(Math.random() * 2 - 1) * 320}deg`);
+      bloom.appendChild(flower);
+    }
+  }
+
+  /* A soft two-note shimmer, distinct from the bigger four-note "Yes"
+     fanfare — reuses the same instrument-note synthesis, just a smaller,
+     quieter gesture for this specific moment. */
+  function playRevealChime(){
+    if(!soundEnabled) return;
+    const ctx = getAudioCtx();
+    if(!ctx) return;
+    try{
+      const now = ctx.currentTime;
+      const master = ctx.createGain();
+      master.gain.value = 0.6;
+      master.connect(ctx.destination);
+      [[0, 880], [0.18, 1318.5]].forEach(([delay, freq])=>{
+        playInstrumentNote(ctx, master, freq, now + delay, 1.1);
+      });
+    }catch(err){ /* audio isn't essential — fail silently */ }
+  }
+
+  let bloomTimers = [];
+  function clearBloomTimers(){
+    bloomTimers.forEach(t => clearTimeout(t));
+    bloomTimers = [];
+  }
+
+  function setupEnvelope(){
+    $('#breakSealBtn').addEventListener('click', ()=>{
+      const overlay = $('#sealReveal');
+      buzz([10, 30, 10]);
+      playRevealChime();
+
+      if(prefersReducedMotion){
+        // Skip the theatrical full-screen moment entirely — go straight
+        // to the (already-existing) simple envelope-open transition.
+        $('#envelope').classList.add('opened');
+        return;
+      }
+
+      buildBloomFlowers();
+      overlay.hidden = false;
+      // The frame gap here matters: removing `hidden` and adding the
+      // opacity-transitioning class in the same synchronous tick would
+      // skip the transition entirely, since the browser needs a paint
+      // between the "opacity:0" starting state and the "opacity:1"
+      // target for it to actually animate rather than snap.
+      requestAnimationFrame(()=> overlay.classList.add('active'));
+
+      clearBloomTimers(); // guard against a rapid double-click restarting the sequence mid-flight
+      bloomTimers.push(setTimeout(()=>{
+        overlay.classList.remove('active');
+        $('#envelope').classList.add('opened');
+        bloomTimers.push(setTimeout(()=>{ overlay.hidden = true; }, BLOOM_FADE_MS));
+      }, BLOOM_DURATION_MS));
+    });
+  }
+  function resetEnvelope(){
+    $('#envelope').classList.remove('opened');
+    clearBloomTimers();
+    const overlay = $('#sealReveal');
+    overlay.classList.remove('active');
+    overlay.hidden = true;
+  }
+
+  /* ==========================================================================
+     DEVELOPER NUDGE — a small, dismissible banner suggesting a screenshot
+     be shared with the developer. Purely a suggestion the visitor can act
+     on or dismiss; this code never sends anything on its own, and the
+     dismissal is remembered so it only ever asks once per device.
+     ========================================================================== */
+  const DEV_NUDGE_KEY = 'dateInviteDevNudgeDismissed_v1';
+  let devNudgeShownThisSession = false;
+  function showDevNudgeIfAppropriate(){
+    if(devNudgeShownThisSession) return; // never more than once per visit, regardless of navigating back and forth
+    let dismissedBefore = false;
+    try{ dismissedBefore = localStorage.getItem(DEV_NUDGE_KEY) === 'true'; }catch(err){ /* if storage is unavailable, just show it once as normal */ }
+    if(dismissedBefore) return;
+    devNudgeShownThisSession = true;
+    $('#devNudge').hidden = false;
+  }
+  function setupDevNudge(){
+    $('#devNudgeClose').addEventListener('click', ()=>{
+      $('#devNudge').hidden = true;
+      try{ localStorage.setItem(DEV_NUDGE_KEY, 'true'); }catch(err){ /* nothing further to do */ }
+    });
+    $('#devNudgeShareBtn').addEventListener('click', ()=>{
+      const text = 'Look what I found — a hand-made date invitation page. Thought you\'d like to see it. 💛';
+      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+    });
+  }
+
+  /* ==========================================================================
+     REPLY BY EMAIL — an entirely optional, entirely local convenience: if
+     an email was typed in, a "Reply" button on the keepsake screen opens
+     the visitor's own mail app with a pre-filled reply, via a plain
+     mailto: link. Nothing is sent anywhere by this page itself — a
+     mailto: link only hands off to whatever mail app the device already
+     has configured, the same as clicking an email address in any webpage.
+     ========================================================================== */
+  function updateReplyButton(){
+    const btn = $('#replyBtn');
+    // A loose, deliberately permissive check — this isn't validating for
+    // correctness (that's what the browser's own type="email" field does
+    // on the input itself). It does specifically exclude &, ?, and # —
+    // characters that would otherwise break the mailto: URL's structure,
+    // since the address itself is intentionally left un-encoded below
+    // for better compatibility with older mail-client URL handling.
+    const looksLikeEmail = /^[^\s@&?#]+@[^\s@&?#]+\.[^\s@&?#]+$/.test(state.yourEmail || '');
+    if(!looksLikeEmail){ btn.hidden = true; return; }
+    btn.hidden = false;
+    btn.onclick = ()=>{
+      const her = state.herName || 'You';
+      const you = state.yourName || 'Me';
+      const subject = `Re: ${you} & ${her} — it's a date`;
+      const body = `Just replying about ${fmtDate(state.date)}${state.time ? ', ' + state.time.label + ' at ' + state.time.clock : ''}...`;
+      window.location.href = `mailto:${state.yourEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    };
+  }
+
+  /* ==========================================================================
+     LIVE COUNTDOWN — appears the moment a date is picked (step 2), at
+     day-level precision since there's no time yet. The instant a time is
+     also chosen, it sharpens to a real ticking hours:minutes:seconds
+     countdown, and that same live timer follows through to the time step
+     and the final keepsake screen. One shared clock feeds every instance
+     of it, ticking every second, updating whichever elements exist right
+     now. (Screen readers deliberately don't hear it tick — see the
+     aria-live="off" on each countdown element; a value changing every
+     second would otherwise be announced every second, which is far more
+     disruptive than helpful. The exact date and time are still available
+     as plain, stable text in the recap list on the question step.)
+     ========================================================================== */
+  let countdownTimer = null;
+  /* ==========================================================================
+     SEASONAL "WHAT TO WEAR" TIP — a general, month-based guess, not a real
+     forecast. Deliberately hedged language ("often", "can") since this is
+     a rough seasonal pattern for North India / the Himalayan foothills,
+     not a live weather check — there's no API call here at all.
+     ========================================================================== */
+  const SEASON_TIPS = [
+    "January often brings crisp, cold air in the hills — a warm layer is a good idea.",   // 0 Jan
+    "February can still be chilly — pack something warm, just in case.",                   // 1 Feb
+    "March starts turning pleasant — light layers usually work well.",                     // 2 Mar
+    "April tends to be mild and sunny — comfortable, breathable clothing is a safe bet.",  // 3 Apr
+    "May can get warm by afternoon — something light is a good call.",                     // 4 May
+    "June often turns hot before the rains arrive — dress light.",                         // 5 Jun
+    "July usually means monsoon season — an umbrella wouldn't hurt.",                      // 6 Jul
+    "August tends to stay humid and rainy — pack something that won't mind a little water.", // 7 Aug
+    "September often cools down as the monsoon eases — light layers are ideal.",           // 8 Sep
+    "October is usually crisp and clear — a light jacket for the evening is nice.",         // 9 Oct
+    "November can turn cool by evening — worth bringing a layer.",                          // 10 Nov
+    "December often gets properly cold in the hills — bundle up.",                          // 11 Dec
+  ];
+  function renderWeatherTip(){
+    const el = $('#weatherTip');
+    if(!el) return;
+    el.textContent = state.date ? `🧥 ${SEASON_TIPS[state.date.getMonth()]}` : '';
+  }
+
+  function formatCountdown(){
+    if(!state.date) return '';
+    const hi = isHindi();
+    const target = new Date(state.date);
+    if(state.time){
+      target.setHours(state.time.hour, state.time.minute, 0, 0);
+    } else {
+      target.setHours(0, 0, 0, 0); // date only, no time picked yet — count by days
+    }
+    const diff = target.getTime() - Date.now();
+
+    if(diff <= 0){
+      if(state.time) return hi ? 'बस अभी हो रहा है — हर पल का आनंद लो। 💛' : "It's happening — enjoy every minute. 💛";
+      return hi ? 'आज ही है! 💛' : "That's today! 💛";
+    }
+
+    const days = Math.floor(diff / 86400000);
+
+    if(!state.time){
+      if(days === 0) return hi ? 'आज ही है! 💛' : "That's today! 💛";
+      if(days === 1) return hi ? 'कल — बस 1 दिन बाकी है 💛' : "Tomorrow — 1 day to go 💛";
+      return hi ? `${days} दिन बाकी हैं 💫` : `In ${days} days 💫`;
+    }
+
+    // Once a time is chosen, this becomes a genuine live timer — hours,
+    // minutes, AND seconds, ticking down in real time.
+    const hours = Math.floor((diff % 86400000) / 3600000);
+    const mins = Math.floor((diff % 3600000) / 60000);
+    const secs = Math.floor((diff % 60000) / 1000);
+    const pad2 = n => String(n).padStart(2, '0');
+    const clock = `${pad2(hours)}:${pad2(mins)}:${pad2(secs)}`;
+    if(hi) return days > 0 ? `${days} दिन ${clock} बाकी` : `${clock} बाकी`;
+    let text = 'In ';
+    if(days > 0) text += `${days}d `;
+    text += clock;
+    return text;
+  }
+  let lastCountdownText = null;
+  function renderCountdowns(){
+    const text = formatCountdown();
+    if(text === lastCountdownText) return; // nothing actually changed — skip the DOM writes
+    lastCountdownText = text;
+    // Each of these elements only exists on its own step, so this simply
+    // skips whichever ones aren't in the DOM at all — none currently are,
+    // since all three live in the page permanently, just visually
+    // inactive on steps that aren't showing right now.
+    ['calCountdown', 'timeCountdown', 'countdown'].forEach(id=>{
+      const el = $('#' + id);
+      if(el) el.textContent = text;
+    });
+  }
+  function stopCountdownClock(){
+    if(countdownTimer){ clearInterval(countdownTimer); countdownTimer = null; }
+  }
+  function startCountdownClock(){
+    stopCountdownClock();
+    renderCountdowns();
+    // Every second once a time is picked, this genuinely ticks live;
+    // before that it's just redundant day-level re-renders, which cost
+    // nothing meaningful — a single text update per second is trivial.
+    countdownTimer = setInterval(renderCountdowns, 1000);
+  }
+
+  /* ==========================================================================
+     COPY AS TEXT — a share fallback that works everywhere, including
+     inside in-app browsers that block downloads and the share sheet.
+     ========================================================================== */
+  /* Both "Copy as text" and "Share via WhatsApp" send out the exact same
+     plain-text summary — built once here so editing what's included
+     never risks the two falling out of sync with each other. */
+  function buildShareText(){
+    const you = state.yourName || 'Me';
+    const her = state.herName || 'You';
+    const lines = [
+      `${you} & ${her} — it's a date!`,
+      fmtDate(state.date),
+      state.time ? `${state.time.label} · ${state.time.clock}` : '',
+      state.mood.length ? `Menu: ${state.mood.join(', ')}` : '',
+      state.venue ? `Where: ${state.venue}` : '',
+      state.song ? `Song: ${state.song}` : '',
+      state.note ? `Note: ${state.note}` : ''
+    ].filter(Boolean);
+    return lines.join('\n');
+  }
+
+  $('#copyTextBtn').addEventListener('click', async ()=>{
+    const text = buildShareText();
+
+    try{
+      if(!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('no clipboard api');
+      await navigator.clipboard.writeText(text);
+      setStatus('Copied — paste it anywhere. 📋');
+    }catch(err){
+      // Older or more restrictive browsers: fall back to a hidden,
+      // selectable textarea and the legacy copy command.
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try{
+        document.execCommand('copy');
+        setStatus('Copied — paste it anywhere. 📋');
+      }catch(err2){
+        setStatus('Could not copy automatically — try selecting the text manually.');
+      }
+      ta.remove();
+    }
+  });
+
+  /* ---- Share via WhatsApp ----
+     Uses WhatsApp's plain click-to-chat URL scheme (wa.me) with no
+     phone number attached — deliberately so. Leaving the number off
+     opens WhatsApp's own contact picker, letting whoever is using this
+     page choose whom to send it to themselves, rather than this code
+     assuming or hardcoding a specific recipient. */
+  $('#whatsappBtn').addEventListener('click', ()=>{
+    const text = buildShareText();
+    const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
+    window.open(url, '_blank', 'noopener');
+  });
+
+  /* ---- print: the CSS @media print rules do the real work here ---- */
+  $('#printBtn').addEventListener('click', ()=> window.print());
+
+  /* ==========================================================================
+     START OVER — clears the saved draft and every choice, and returns to
+     the welcome screen, so a new invitation can be built from scratch
+     without needing a full page reload.
+     ========================================================================== */
+  $('#restartBtn').addEventListener('click', ()=>{
+    const sure = window.confirm('Start a brand new invitation? This clears everything picked so far.');
+    if(!sure) return;
+
+    clearDraft();
+    state.mood = [];
+    state.date = null;
+    state.time = null;
+    state.note = '';
+    state.song = '';
+    state.venue = '';
+    state.yourName = '';
+    state.herName = '';
+    state.yourEmail = '';
+    state.photoImg = null;
+    state.calMonthCursor = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+
+    $('#yourName').value = '';
+    $('#herName').value = '';
+    $('#yourEmail').value = '';
+    $$('[data-bind="herName"]').forEach(el => { el.textContent = el.getAttribute('data-default') || 'you'; });
+    $$('.mood-item').forEach(b => { b.classList.remove('selected'); b.setAttribute('aria-pressed','false'); });
+    $('#noteInput').value = '';
+    $('#songInput').value = '';
+    $('#venueInput').value = '';
+    $('#photoInput').value = '';
+    $('#photoPreview').style.backgroundImage = '';
+    $('#photoPickBtn').textContent = 'Choose photo';
+    $('#photoStatus').textContent = '';
+    $('#weatherTip').textContent = '';
+    $('#icebreakerPanel').hidden = true;
+    resetEnvelope();
+    $('#devNudge').hidden = true;
+    $('#moodNext').setAttribute('disabled','');
+    $('#dateNext').setAttribute('disabled','');
+    $('#timeNext').setAttribute('disabled','');
+    dodgeCount = 0;
+    noBtn.style.transform = '';
+    // reset fine-print in whichever language is currently active
+    const finePrintEl = $('#finePrint');
+    finePrintEl.textContent = ($('#langToggle').getAttribute('aria-pressed') === 'true')
+      ? finePrintEl.getAttribute('data-hi')
+      : finePrintEl.getAttribute('data-en');
+    renderCalendar();
+    buildTimeList();
+
+    goToStep(0);
+  });
+
+  /* ==========================================================================
+     "WELCOME BACK" — offers to restore an autosaved draft rather than
+     silently overwriting it or silently ignoring it.
+     ========================================================================== */
+  function offerDraftResume(){
+    const draft = loadDraft();
+    if(!draftHasContent(draft)) return;
+
+    $('#resumeBanner').hidden = false;
+
+    $('#resumeFreshBtn').addEventListener('click', ()=>{
+      clearDraft();
+      $('#resumeBanner').hidden = true;
+    }, { once:true });
+
+    $('#resumeContinueBtn').addEventListener('click', ()=>{
+      // restore names
+      if(draft.yourName){ $('#yourName').value = draft.yourName; }
+      if(draft.herName){ $('#herName').value = draft.herName; }
+      state.yourName = draft.yourName || '';
+      state.herName = draft.herName || '';
+      $$('[data-bind="herName"]').forEach(el => {
+        el.textContent = state.herName || el.getAttribute('data-default') || 'you';
+      });
+
+      // restore mood picks
+      if(draft.mood && draft.mood.length){
+        state.mood = draft.mood.slice();
+        $$('.mood-item').forEach(btn=>{
+          const label = btn.querySelector('span:last-child').textContent;
+          if(state.mood.includes(label)){
+            btn.classList.add('selected');
+            btn.setAttribute('aria-pressed', 'true');
+          }
+        });
+        $('#moodNext').removeAttribute('disabled');
+      }
+
+      // restore email (optional reply channel)
+      if(draft.yourEmail){
+        state.yourEmail = draft.yourEmail;
+        $('#yourEmail').value = draft.yourEmail;
+      }
+
+      // restore date
+      if(draft.date){
+        state.date = new Date(draft.date);
+        renderCalendar();
+        renderWeatherTip();
+        $('#dateNext').removeAttribute('disabled');
+      }
+
+      // restore time
+      if(draft.timeLabel){
+        const match = TIMES.find(t => t.label === draft.timeLabel);
+        if(match){
+          state.time = match;
+          buildTimeList();
+          $$('.time-item').forEach(item=>{
+            if(item.querySelector('strong').textContent === match.label){
+              item.classList.add('selected');
+              item.setAttribute('aria-pressed', 'true');
+            }
+          });
+          $('#timeNext').removeAttribute('disabled');
+        }
+      }
+
+      // restore note and song
+      if(draft.note){
+        state.note = draft.note;
+        $('#noteInput').value = draft.note;
+      }
+      if(draft.song){
+        state.song = draft.song;
+        $('#songInput').value = draft.song;
+      }
+
+      $('#resumeBanner').hidden = true;
+      renderCountdowns();
+
+      // jump to the first step that still needs an answer
+      if(!state.mood.length) goToStep(1);
+      else if(!state.date) goToStep(2);
+      else if(!state.time) goToStep(3);
+      else goToStep(4);
+    }, { once:true });
+  }
+
+  /* ==========================================================================
+     CURSOR GLOW — a quiet ambient light that follows the pointer, for
+     hover-capable desktop pointers only. Touch devices never see it.
+     ========================================================================== */
+  function initCursorGlow(){
+    if(!window.matchMedia('(hover:hover) and (pointer:fine)').matches) return;
+    const glow = $('#cursorGlow');
+    let ticking = false;
+    window.addEventListener('mousemove', (e)=>{
+      glow.style.opacity = '1';
+      if(ticking) return;
+      ticking = true;
+      requestAnimationFrame(()=>{
+        glow.style.left = e.clientX + 'px';
+        glow.style.top = e.clientY + 'px';
+        ticking = false;
+      });
+    });
+    document.addEventListener('mouseleave', ()=> glow.style.opacity = '0');
+  }
+
+  /* ==========================================================================
+     KEYBOARD SHORTCUTS — Enter advances the current step (when its "next"
+     action is actually available), Escape goes back. Both are skipped
+     while typing in a text field, so they never interrupt someone filling
+     in a name or a note. Step 4 (the actual proposal) deliberately has no
+     [data-next] button, so Enter can never accidentally answer "yes" on
+     someone's behalf — that choice always requires a real tap or click.
+
+     Crucially, this also gets out of the way whenever focus is already on
+     a <button> (a mood tile, a calendar day, a time slot, Yes/No…).
+     Buttons already respond to Enter/Space on their own; if this handler
+     also intercepted that same keypress and redirected it to the "Next"
+     button, pressing Enter to select a mood tile would silently skip the
+     selection entirely and jump straight to the next question instead —
+     exactly the kind of double-action bug that makes keyboard navigation
+     feel broken. Restricting this to non-button, non-input elements
+     keeps the shortcut purely additive, never competing with a control's
+     own native behavior.
+     ========================================================================== */
+  document.addEventListener('keydown', (e)=>{
+    const activeTag = document.activeElement && document.activeElement.tagName;
+    const alreadyHandledNatively = ['INPUT', 'TEXTAREA', 'BUTTON', 'A'].includes(activeTag);
+    if(alreadyHandledNatively) return;
+    const activeStepEl = document.querySelector('.step.active');
+    if(!activeStepEl) return;
+    if(e.key === 'Enter'){
+      const nextBtn = activeStepEl.querySelector('[data-next]:not([disabled])');
+      if(nextBtn){ e.preventDefault(); nextBtn.click(); }
+    } else if(e.key === 'Escape'){
+      const backBtn = activeStepEl.querySelector('[data-back]');
+      if(backBtn) backBtn.click();
+    }
+  });
+
+  /* ==========================================================================
+     BOOT
+     ========================================================================== */
+  function boot(){
+    buildProgressDots();
+    updateProgress();
+    bindNames();
+    buildMoodGrid();
+    renderCalendar();
+    buildTimeList();
+    setupSoundToggle();
+    setupLanguageToggle();
+    setupThemeSwitcher();   // must run before initPetals() — see comment below
+    initPetals();           // reads the theme's CSS variables at creation time
+    initCursorGlow();
+    setupManifestAndIcons();
+    showIOSHintIfNeeded();
+    setSignatureYear();
+    setupIcebreaker();
+    setupEnvelope();
+    setupDevNudge();
+    offerDraftResume();
+    startCountdownClock();
+  }
+  document.addEventListener('DOMContentLoaded', boot);
+})();
+</script>
+</body>
+</html>
